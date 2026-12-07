@@ -116,8 +116,11 @@ dita o calendário é a volta dos seus testes.
 | 4. Ajuste | sáb 19/12 | Dificuldade acertada pelo seu retorno, correções, tela final, teste com mais jogadores | Partida com amigos; publicar pelo Studio |
 | Folga | seg 21/12 | Reserva para o que escorregar | — |
 
-Situação em 07/12: as Etapas 0 e 1 estão entregues e aguardam o seu teste no
-Studio. O roteiro do teste da Etapa 1 está em [TESTE-ETAPA1.md](TESTE-ETAPA1.md).
+Situação em 07/12: os 10 mapas estão construídos e passam em todas as verificações que rodam
+sem o Studio (lista em [TESTES.md](TESTES.md)). As Etapas 0 e 1 estão entregues; os mapas das
+Etapas 2 e 3 foram adiantados, e os sistemas dessas etapas (votação, duplas, variação com colisão,
+tempos salvos, espectador) estão em implementação. Nada rodou ainda no motor do Roblox: o
+roteiro da primeira partida está em [TESTE-ETAPA1.md](TESTE-ETAPA1.md).
 
 ### Critério de "jogável" para cada mapa
 

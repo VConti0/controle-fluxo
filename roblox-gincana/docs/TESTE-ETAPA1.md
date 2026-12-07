@@ -1,9 +1,8 @@
 # Teste da Etapa 1 — primeira partida no Píer
 
-Este código nunca rodou no Roblox. Aqui só foi possível conferir a sintaxe, as
-regras puras (180 testes) e o mapa (validador). O teste abaixo é a primeira
-execução de verdade, então é normal aparecerem erros: o que importa é você me
-mandar o que viu.
+Este código nunca rodou no motor do Roblox. Aqui ele passa por testes, conferência de tipos e um
+simulador de partidas (veja [TESTES.md](TESTES.md)), mas física e aparência só aparecem no Studio.
+O teste abaixo é a primeira execução de verdade; o que importa é você me mandar o que viu.
 
 ## Antes de começar
 
@@ -15,7 +14,7 @@ mandar o que viu.
 
 | # | O que fazer | O que deve acontecer |
 |---|---|---|
-| 1 | Entrar no jogo | Output mostra `[Gincana] servidor no ar: 2 mapa(s), até 50 jogadores` e `[Gincana] cliente no ar`. Na tela: barra no topo "Ninguém na gincana — aperte Entrar", botão "Entrar na gincana" no meio da borda esquerda e "Placar" no meio da borda direita |
+| 1 | Entrar no jogo | Output mostra `[Gincana] servidor no ar: 11 mapa(s), até 50 jogadores` e `[Gincana] cliente no ar`. Na tela: barra no topo "Ninguém na gincana — aperte Entrar", botão "Entrar na gincana" no meio da borda esquerda e "Placar" no meio da borda direita |
 | 2 | Apertar "Entrar na gincana" | O botão vira "Sair da gincana". A barra mostra "Próxima rodada em 0:20 · Clássica", contando |
 | 3 | Esperar o intervalo acabar | Em menos de 6 s o personagem aparece parado na largada amarela do Píer, com um portão vermelho à frente. Número grande 3, 2, 1 e depois "VAI!" |
 | 4 | Correr | O portão some e o personagem anda na hora, sem tranco. Relógio no topo e "Checkpoint 0/3"; o contador sobe ao pisar em cada checkpoint amarelo |
