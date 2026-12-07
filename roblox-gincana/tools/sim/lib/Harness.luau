@@ -209,5 +209,6 @@ end
 
 Harness.Vector3 = Vector3
 Harness.CFrame = CFrame
+Harness.Enum = roblox.Enum
 
 return Harness

@@ -100,6 +100,8 @@ return function()
 		h:check(deadlineLine and w:guiShown(deadlineLine) and string.find(deadlineLine.Text, "Restam", 1, true) ~= nil, "Bia vê 'Restam …!'", deadlineLine and deadlineLine.Text)
 		local announce = w:findGui(bia, "GincanaHud.AnnounceLine")
 		h:check(announce and w:guiShown(announce) and string.find(announce.Text, "Ana chegou em 1º", 1, true) ~= nil, "Bia vê o aviso da chegada da Ana", announce and announce.Text)
+		local arrived = w:findGui(ana, "GincanaHud.TopBar.Text").Text
+		h:check(string.find(arrived, "^Você chegou! 1º · 0:%d%d%.%d%d$") ~= nil, "topo da Ana: 'Você chegou! 1º · tempo'", arrived)
 		local waiting = w:findGui(ana, "GincanaHud.WaitingLine")
 		h:check(waiting and w:guiShown(waiting), "Ana vê 'Aguardando os outros'", waiting and waiting.Text)
 		local finishedAt = w:now()

@@ -1980,6 +1980,33 @@ function World:sideOf(player)
 	return self.sideOfPlayer[self:unwrap(player)]
 end
 
+-- Roda `fn` numa linha do lado indicado (servidor por padrão), como se fosse código do jogo; devolve o
+-- que ela devolver (erro se a linha esperar ou falhar). `fn` recebe a função require desse lado.
+function World:runAs(side, fn)
+	side = side or self.server
+	local results
+	local failure
+	local co = self.sched:create(side, function()
+		local packed = table.pack(xpcall(fn, debug.traceback, function(target)
+			return self:_require(target, side)
+		end))
+		if packed[1] then
+			results = packed
+		else
+			failure = packed[2]
+		end
+	end)
+	self.sched:resume(co)
+	self.sched:flush()
+	if failure then
+		error(failure, 2)
+	end
+	if not results then
+		error("runAs: a linha esperou (yield); use só código que não espera", 2)
+	end
+	return table.unpack(results, 2, results.n)
+end
+
 -- Laço de quadros -----------------------------------------------------------------------------------
 
 function World:_runService(name: string)
