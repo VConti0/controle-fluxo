@@ -15,7 +15,8 @@ function Countdown.new(gui: ScreenGui, ctx: Theme.Context): Theme.Part
 	local P = State.PlayerAttr
 	local Phase = State.Phase
 
-	local label = Theme.label(gui, "Countdown", 160)
+	-- 100 é o maior tamanho de texto que o Roblox desenha; acima disso não muda nada.
+	local label = Theme.label(gui, "Countdown", 100)
 	label.AnchorPoint = Vector2.new(0.5, 0.5)
 	label.Position = UDim2.new(0.5, 0, 0.4, 0)
 	label.Size = UDim2.new(0, 220, 0, 180)

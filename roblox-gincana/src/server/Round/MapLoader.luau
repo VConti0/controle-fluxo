@@ -116,7 +116,8 @@ end
 local function readMap(name: string, model: Model): MapInfo
 	local startPad = model.PrimaryPart
 	assert(startPad, `mapa {name}: sem PrimaryPart (StartPad)`)
-	local finishInstance = model:FindFirstChild("Finish")
+	-- Chegada pela etiqueta (contrato); o nome "Finish" fica como reserva.
+	local finishInstance: Instance? = taggedParts(model, MapContract.Tags.Finish)[1] or model:FindFirstChild("Finish")
 	assert(finishInstance and finishInstance:IsA("BasePart"), `mapa {name}: sem Finish`)
 	local checkpointsFolder = model:FindFirstChild(MapContract.Folders.Checkpoints)
 	assert(checkpointsFolder, `mapa {name}: sem pasta Checkpoints`)

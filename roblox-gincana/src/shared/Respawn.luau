@@ -7,6 +7,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
 
 local Config = require(script.Parent.Config)
 local MapContract = require(script.Parent.MapContract)
@@ -55,17 +56,27 @@ local function currentMap(): Model?
 	return nil
 end
 
+-- Chegada do mapa: pela etiqueta Finish (contrato), com o nome "Finish" como reserva.
+function Respawn.finishPart(map: Model): BasePart?
+	for _, descendant in map:GetDescendants() do
+		if descendant:IsA("BasePart") and descendant:HasTag(MapContract.Tags.Finish) then
+			return descendant
+		end
+	end
+	local byName = map:FindFirstChild("Finish")
+	if byName and byName:IsA("BasePart") then
+		return byName
+	end
+	return nil
+end
+
 -- Peça do ponto de índice `index`: 0 = StartPad, k = checkpoint k, N+1 = chegada.
 local function pointPart(map: Model, index: number, count: number): BasePart?
 	if index <= 0 then
 		return map.PrimaryPart
 	end
 	if index > count then
-		local finish = map:FindFirstChild("Finish")
-		if finish and finish:IsA("BasePart") then
-			return finish
-		end
-		return nil
+		return Respawn.finishPart(map)
 	end
 	local folder = map:FindFirstChild(MapContract.Folders.Checkpoints)
 	if folder then
@@ -188,7 +199,8 @@ local function serverFall(character: Model, reason: string)
 	end
 	local now = os.clock()
 	local last = lastFall[player]
-	if last and now - last < COOLDOWN then
+	-- Personagem recarregado (reason "Respawn") nasceu no lobby: precisa voltar mesmo logo após uma queda.
+	if reason ~= "Respawn" and last and now - last < COOLDOWN then
 		return
 	end
 	lastFall[player] = now
@@ -291,6 +303,39 @@ function Respawn.initClient()
 		end
 	end)
 
+	-- Botão "Redefinir" do menu do Roblox: na corrida volta ao checkpoint sem morrer; fora dela,
+	-- comportamento padrão (outros modos). SetCore falha se chamado cedo demais: tenta de novo.
+	local resetBindable = Instance.new("BindableEvent")
+	resetBindable.Event:Connect(function()
+		local character = player.Character
+		if character then
+			Respawn.fall(character, "Reset")
+		end
+	end)
+	local resetVersion = 0
+	local function applyResetButton()
+		resetVersion += 1
+		local version = resetVersion
+		local value: any = if player:GetAttribute(State.PlayerAttr.InRace) == true then resetBindable else true
+		task.spawn(function()
+			for _ = 1, 20 do
+				if version ~= resetVersion then
+					return -- uma mudança mais nova assumiu
+				end
+				local ok = pcall(function()
+					StarterGui:SetCore("ResetButtonCallback", value)
+				end)
+				if ok then
+					return
+				end
+				task.wait(0.5)
+			end
+			warn("[Gincana] não foi possível configurar o botão Redefinir")
+		end)
+	end
+	player:GetAttributeChangedSignal(State.PlayerAttr.InRace):Connect(applyResetButton)
+	applyResetButton()
+
 	-- KillY e aviso de mapa pronto, a cada quadro, só para quem corre.
 	local mapReadySentFor = -1
 	RunService.Heartbeat:Connect(function()
@@ -311,7 +356,7 @@ function Respawn.initClient()
 				if
 					type(count) == "number"
 					and map.PrimaryPart
-					and map:FindFirstChild("Finish")
+					and Respawn.finishPart(map)
 					and folder
 					and #folder:GetChildren() >= count
 				then

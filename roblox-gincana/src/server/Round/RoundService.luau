@@ -497,11 +497,20 @@ local function cleanup(s: RoundSession)
 
 	for _, player in s.racers do
 		if player.Parent == Players then
-			placeCharacter(player, lobbyCFrame(), false)
-			resetRaceAttributes(player)
+			-- Um personagem estranho não pode impedir a limpeza dos outros nem a descarga do mapa.
+			local ok, err = pcall(function()
+				placeCharacter(player, lobbyCFrame(), false)
+				resetRaceAttributes(player)
+			end)
+			if not ok then
+				warn(`[Gincana] erro ao devolver {player.Name} ao lobby: {err}`)
+			end
 		end
 	end
-	Collision.reset(s.racers)
+	local okReset, errReset = pcall(Collision.reset, s.racers)
+	if not okReset then
+		warn("[Gincana] erro ao restaurar a colisão: " .. tostring(errReset))
+	end
 
 	local info = s.info
 	if info then
