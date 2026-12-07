@@ -100,7 +100,7 @@ do `Workspace` fica ativo.
 
 ## 5. Jogadores
 
-- Se os jogadores colidem entre si depende do modo da rodada, controlado pela
+- Se os jogadores colidem entre si depende da variação da rodada, controlado pela
   Equipe 2 por grupos de colisão. A Equipe 1 não assume nenhum dos dois casos:
   a pista precisa funcionar com 50 jogadores que se atravessam e com 50 que se
   bloqueiam. Obstáculos colidem com jogadores normalmente.

@@ -2,7 +2,8 @@
 
 Corrida de obstáculos para 1 a 50 jogadores, com 10 mapas.
 
-- Plano e etapas: [docs/PLANO.md](docs/PLANO.md)
+- Modos de jogo: [docs/MODOS.md](docs/MODOS.md)
+- Plano e etapas da gincana: [docs/PLANO.md](docs/PLANO.md)
 - Combinado entre as equipes (formato do mapa): [docs/CONTRATO.md](docs/CONTRATO.md)
 
 ## Gerar o jogo

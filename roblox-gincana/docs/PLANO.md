@@ -1,5 +1,8 @@
 # Gincana de Travessia (Roblox) — plano em etapas
 
+Este plano cobre o modo Gincana. A lista de todos os modos do jogo está em
+[MODOS.md](MODOS.md).
+
 Início: seg 07/12/2026. Prazo: seg 21/12/2026, com 10 mapas diferentes jogáveis.
 A meta interna é ter os 10 mapas jogáveis em qua 16/12 e usar os últimos dias para ajuste.
 
@@ -11,17 +14,17 @@ obstáculos até a chegada. A cada rodada o servidor troca de mapa.
 ### Regras
 
 Definido por você: de 1 a 50 jogadores por partida, todos contra todos, com dupla
-opcional, e modos de jogo diferentes. As demais linhas são decisões minhas, ainda
+opcional, e variações de regra. As demais linhas são decisões minhas, ainda
 não confirmadas.
 
 | Tema | Decisão | Por quê |
 |---|---|---|
 | Formato | Corrida todos contra todos, de 1 a 50 jogadores por partida (definido por você) | — |
 | Duplas | Opcionais: no lobby, um jogador convida outro e ele aceita; a dupla vale até um dos dois sair ou desfazer (definido por você que é opcional; o convite é decisão minha) | Quem quer correr sozinho não é obrigado a nada |
-| Modos | O jogo tem modos diferentes; um modo é um conjunto de regras da rodada (definido por você). Quais modos existem e como se escolhe o modo estão em aberto, ver seção 6 | As regras abaixo marcadas "por modo" valem de um jeito em um modo e de outro em outro |
-| Como a dupla pontua | Por modo. Regra inicial: a dupla é classificada pela chegada do segundo integrante, e quem cai volta no checkpoint mais avançado dos dois | Um jogador melhor puxa um amigo, mas os dois precisam chegar |
+| Variações | A gincana tem variações; uma variação é um conjunto de regras da rodada. Quais existem e como são escolhidas está em aberto, ver seção 6 | As regras abaixo marcadas "por variação" valem de um jeito em uma e de outro em outra |
+| Como a dupla pontua | Por variação. Regra inicial: a dupla é classificada pela chegada do segundo integrante, e quem cai volta no checkpoint mais avançado dos dois | Um jogador melhor puxa um amigo, mas os dois precisam chegar |
 | Jogar sozinho | Funciona: vira corrida contra o relógio, com melhor tempo pessoal | Você precisa conseguir testar sozinho no Studio |
-| Jogadores se atravessam ou colidem | Por modo (definido por você): há modo em que se atravessam e modo em que colidem. O modo inicial é o que se atravessam | Com 50 na pista, colisão muda muito a corrida; as pistas são dimensionadas para os dois casos |
+| Jogadores se atravessam ou colidem | Por variação (você pediu para manter as duas opções): em uma se atravessam, em outra colidem. A inicial é a que se atravessam | Com 50 na pista, colisão muda muito a corrida; as pistas são dimensionadas para os dois casos |
 | Cair | Volta ao último checkpoint, sem eliminação | Ninguém fica parado assistindo; mantém todo mundo jogando |
 | Vitória | Ganha a rodada quem cruza a chegada primeiro; a colocação dá pontos que somam no placar do servidor | Dá motivo para jogar várias rodadas seguidas |
 | Fim da rodada | Limite de tempo por mapa; quando o primeiro chega, os demais têm 40 s | Evita rodada travada esperando o último |
@@ -132,8 +135,7 @@ dita o calendário é a volta dos seus testes.
 
 ## 6. O que preciso de você
 
-1. Dizer quais modos você imagina e como o jogador escolhe o modo (votação no
-   intervalo, rodízio automático ou servidores separados por modo).
+1. Responder as perguntas em aberto de [MODOS.md](MODOS.md), seção 4.
 2. Confirmar ou corrigir as outras regras da seção 1.
 3. Roblox Studio instalado e um horário para cada um dos quatro testes.
 4. Criar o repositório privado `roblox-gincana` quando puder.
