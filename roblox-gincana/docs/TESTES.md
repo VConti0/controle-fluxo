@@ -9,7 +9,7 @@ Não há Roblox Studio neste ambiente (é um contêiner Linux). Tudo abaixo roda
 | Testes (`tests/*.spec.luau`) | Regras puras: classificação, pontuação, duplas, largada, geometria, movimento e acerto dos obstáculos, e os números de cada mapa | Qualquer coisa que dependa do motor do Roblox |
 | Sintaxe (`tools/check-syntax.luau`) | Todos os arquivos compilam | — |
 | Tipos (`tools/typecheck/`) | Todo o código de `src/` contra a API real do Roblox: nome de propriedade, método e enum, número e tipo dos argumentos | Não roda nada |
-| Simulador (`tools/sim/`) | O código real do servidor e do jogador em partidas roteirizadas: fases da rodada, fila, largada, checkpoints, quedas, chegada, resultado, pontos, placar, textos e tamanhos da tela (inclusive celular), início e fim dos obstáculos em todos os mapas | Física, colisão, aparência, latência de rede |
+| Simulador (`tools/sim/`) | O código real do servidor e do jogador em 18 partidas roteirizadas: fases da rodada, fila, largada, checkpoints, quedas, chegada, resultado, pontos, placar, votação, duplas, variação com colisão (grupos), recordes com um armazenamento em memória, espectador, textos e tamanhos da tela (inclusive celular), início e fim dos obstáculos em todos os mapas, uma corrida completa em cada um dos 10 mapas, e o jogo básico seguindo de pé com votação, duplas e dados quebrados de propósito | Física, colisão, aparência, latência de rede, o armazenamento de verdade |
 
 ## O que só o motor do Roblox mostra
 
@@ -21,7 +21,8 @@ Não há Roblox Studio neste ambiente (é um contêiner Linux). Tudo abaixo roda
 - **Carga**: 50 jogadores, quadros por segundo no mapa Final.
 
 A lista do que observar em cada mapa está no fim de [equipe1-mapas.md](equipe1-mapas.md), e o
-roteiro da primeira partida em [TESTE-ETAPA1.md](TESTE-ETAPA1.md).
+roteiro da primeira partida em [TESTE-ETAPA1.md](TESTE-ETAPA1.md); o do jogo completo, em
+[TESTE-JOGO.md](TESTE-JOGO.md).
 
 ## Defeitos que os testes daqui já pegaram
 
@@ -33,3 +34,5 @@ roteiro da primeira partida em [TESTE-ETAPA1.md](TESTE-ETAPA1.md).
 | Varredor do Píer a 2 studs do checkpoint (quem reaparecia era varrido) | Regra nova do validador |
 | Lobby recebia um resultado vazio por 10 s quando o último corredor saía | Simulador |
 | Corredor ficava 10 s sem o botão da fila depois de fechar o resultado | Simulador |
+| Com a votação quebrada, a tela ainda mostrava cartões que não recebiam voto | Simulador |
+| Com as duplas quebradas, o botão "Dupla" aparecia e não fazia nada | Simulador |

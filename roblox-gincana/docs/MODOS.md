@@ -7,7 +7,7 @@ confirmado.
 
 | # | Modo | Tipo | Jogadores | Situação |
 |---|---|---|---|---|
-| 1 | Gincana | Corrida de obstáculos | 1 a 50 na mesma pista | Em construção (Etapa 1) |
+| 1 | Gincana | Corrida de obstáculos | 1 a 50 na mesma pista | 10 mapas e sistemas prontos; aguarda teste no Studio |
 | 2 | Reinado (nome provisório) | Decisões por cartas | Cada jogador governa o seu reino | Só descrito, ainda não planejado |
 
 ## 1. Gincana
@@ -15,9 +15,10 @@ confirmado.
 Travessia de pistas com obstáculos, todos contra todos, com dupla opcional e 10
 mapas. O detalhe está em [PLANO.md](PLANO.md).
 
-A gincana tem **variações** de regra, que não são modos novos: jogadores que se
-atravessam ou que colidem, e corrida solo ou em dupla. Quais variações existem e
-como são escolhidas ainda está em aberto.
+A gincana tem **variações** de regra, que não são modos novos. Hoje são duas: **Clássica** (os
+jogadores se atravessam) e **Empurra** (os jogadores colidem). A dupla é opcional nas duas. A
+variação de cada rodada vem junto com o mapa no cartão da votação; a Clássica sai com o dobro da
+frequência da Empurra.
 
 ## 2. Reinado
 
@@ -69,4 +70,5 @@ aqui, sem o Studio. O que só o seu teste mostra é a tela e o ritmo.
 
 1. O prazo de 21/12 vale para os dois modos ou só para a gincana?
 2. O ranking por modo entra no plano?
-3. Quais variações da gincana existem e como são escolhidas?
+3. A proporção entre Clássica e Empurra (hoje 2 para 1) e a regra da dupla (vale o tempo do
+   segundo a chegar) estão boas?

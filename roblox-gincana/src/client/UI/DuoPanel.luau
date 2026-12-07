@@ -356,7 +356,9 @@ function DuoPanel.new(gui: ScreenGui, ctx: Theme.Context): Theme.Part
 	-- Quadro ----------------------------------------------------------------------------------------------
 	return {
 		update = function(now: number)
-			local available = duoRequest ~= nil
+			-- O remote existe sempre (Remotes cria todos); quem diz que as duplas funcionam é o atributo
+			-- DuoPartnerId, escrito só por Duos.init. Sem ele (Duos desligado), nada de botão.
+			local available = duoRequest ~= nil and type(ctx.player:GetAttribute(P.DuoPartnerId)) == "number"
 			local phase = ctx.phase()
 			local inRace = ctx.meBool(State.PlayerAttr.InRace, false)
 			local midRound = phase == Phase.Loading or phase == Phase.Countdown or phase == Phase.Racing

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Roda todas as verificações que funcionam sem o Roblox Studio.
-#   SKIP_SIM=1        pula o simulador de partidas (uns 45 s)
+#   SKIP_SIM=1        pula o simulador de partidas (uns 2 a 3 min)
 #   SKIP_TYPECHECK=1  pula a conferência de tipos (uns 45 s; a primeira vez compila por uns 3 min)
 set -euo pipefail
 cd "$(dirname "$0")/.."

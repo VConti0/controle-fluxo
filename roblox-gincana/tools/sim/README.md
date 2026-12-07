@@ -1,7 +1,7 @@
 # Simulador da gincana
 
 `lune run tools/sim/run.luau` (na pasta `roblox-gincana`, depois de `./tools/build.sh`) roda o código
-**real** do jogo numa partida roteirizada, sem o Roblox Studio. Uns 40 s para todos os cenários;
+**real** do jogo numa partida roteirizada, sem o Roblox Studio. Uns 2 min e meio para todos os cenários;
 `lune run tools/sim/run.luau solo quedas` roda só os cenários cujo nome contém esses trechos. Sai
 com código 1 se alguma verificação falhar.
 
@@ -67,7 +67,8 @@ com código 1 se alguma verificação falhar.
   pode mudar, nem `ServerStorage` escondido (só `CollectionService` esconde o servidor do cliente).
   Atributos chegam antes dos remotes enviados no mesmo quadro.
 - **Latência**: remotes levam exatamente um quadro; não há perda, atraso variável nem ordem trocada.
-- Também fora: `DataStoreService`, `TeleportService`, `MarketplaceService`, entrada
+- `DataStoreService` é um armazenamento em memória (`world.dataStores`, `world.dataStoreFailures` para
+  provocar falhas); fora: `TeleportService`, `MarketplaceService`, entrada
   (teclado/toque), som, `StreamingEnabled`, CoreGui (lista de jogadores, menu), carregamento de
   aparência, `RemoteFunction`, Parallel Luau.
 
@@ -75,17 +76,23 @@ com código 1 se alguma verificação falhar.
 
 - `run.luau` — lista de cenários e resumo.
 - `scenarios/` — um arquivo por cenário (0 fidelidade, 1 solo, 2 quedas, 3 ninguém chega,
-  4 dois jogadores, 5 interface, 6 obstáculos, 7 multidão, 8 bordas, 9 telas das etapas 2 e 3).
-- `lib/World.luau` — o motor (proxies, lados, sinais, remotes, personagens, tela, raycast).
+  4 dois jogadores, 5 interface, 6 obstáculos, 7 multidão, 8 bordas, 9 votação, 10 duplas, 11 Empurra,
+  12 dados salvos, 13 mapas em sequência, 14 telas das etapas 2 e 3, 15 percurso de cada mapa,
+  16 regra de ouro, 17 doze corredores com duas duplas e Empurra pelo voto).
+- `lib/World.luau` — o motor (proxies, lados, sinais, remotes, personagens, tela, raycast, DataStore).
 - `lib/Members.luau` — lista explícita do que o motor implementa.
 - `lib/Scheduler.luau`, `lib/Signal.luau` — relógio virtual, linhas por lado e sinais.
-- `lib/Harness.luau` — linha do tempo, verificações e relatório de cada cenário.
+- `lib/Harness.luau` — linha do tempo, verificações e relatório de cada cenário; `config` troca valores
+  de `Config.luau` antes de o jogo subir (ex.: `Harness.PIER` = mapa fixo, sem votação).
 - `lib/Pier.luau` — rota do mapa Píer (coordenadas do arquivo do mapa).
+- `lib/Route.luau` — percurso de qualquer mapa: linha reta pelos checkpoints, vários jogadores ao mesmo
+  tempo, nova tentativa (e "pulo") depois de queda.
 
-O cenário 9 (`scenarios/stage23.luau`) faz o papel de um servidor das Etapas 2 e 3 com os apoios
-`w:serverRemote(nome)`, `w:setRoundAttr`, `w:setPlayerAttr`, `w:fireClient(jogador, remote, ...)` e
-`w:clientRequests(remote)` (o que os clientes mandaram), e `w:clickGui(jogador, instância)` para tocar
-em botão sem nome único.
+Apoios de roteiro: `w:clientRequests(remote)` (o que os clientes mandaram), `w:clickGui(jogador,
+instância)` para tocar em botão sem nome único, `w:cameraOf(jogador)`, `h:fire(jogador, remote, ...)`
+(o cliente dispara o remote) e `h:duoUpdates(jogador)`. `w:serverRemote`, `w:setRoundAttr`,
+`w:setPlayerAttr` e `w:fireClient` fingem o servidor; nenhum cenário os usa hoje (o 14 passou a usar o
+servidor de verdade) e ficam para estados que o jogo não consegue provocar.
 
 Para um cenário novo: copie um de `scenarios/`, use `Harness.new`, `h:joinQueue`, `h:waitPhase`,
 `h:walkMap`, `w:teleport`, `w:click`, `w:pressReset`, `h:check`, e registre em `run.luau`. Aviso do

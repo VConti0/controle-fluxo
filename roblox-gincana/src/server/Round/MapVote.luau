@@ -158,13 +158,15 @@ function MapVote.init()
 	end
 end
 
--- Início do intervalo: sorteia e publica as opções. Com FIXED_MAP não há votação (modo de teste).
+-- Início do intervalo: sorteia e publica as opções. Com FIXED_MAP não há votação (modo de teste); sem `init`
+-- (que liga o remote Vote) também não: cartões que não recebem voto seriam uma tela quebrada, e a regra de
+-- ouro manda voltar à escolha da Etapa 1.
 function MapVote.open(last: string?)
 	table.clear(votes)
 	outcome = nil
 	options = {}
 	isOpen = false
-	if Settings.FIXED_MAP == "" then
+	if Settings.FIXED_MAP == "" and initialized then
 		local known: { [string]: boolean } = {}
 		for id in Variants.all do
 			known[id] = true

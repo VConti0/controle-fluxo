@@ -116,11 +116,12 @@ dita o calendário é a volta dos seus testes.
 | 4. Ajuste | sáb 19/12 | Dificuldade acertada pelo seu retorno, correções, tela final, teste com mais jogadores | Partida com amigos; publicar pelo Studio |
 | Folga | seg 21/12 | Reserva para o que escorregar | — |
 
-Situação em 07/12: os 10 mapas estão construídos e passam em todas as verificações que rodam
-sem o Studio (lista em [TESTES.md](TESTES.md)). As Etapas 0 e 1 estão entregues; os mapas das
-Etapas 2 e 3 foram adiantados, e os sistemas dessas etapas (votação, duplas, variação com colisão,
-tempos salvos, espectador) estão em implementação. Nada rodou ainda no motor do Roblox: o
-roteiro da primeira partida está em [TESTE-ETAPA1.md](TESTE-ETAPA1.md).
+Situação em 07/12: os 10 mapas e os sistemas das Etapas 1 a 3 (rodada, votação, duplas, variação
+com colisão, tempos salvos, espectador) estão implementados e passam em todas as verificações que
+rodam sem o Studio (lista em [TESTES.md](TESTES.md)). Falta da Etapa 3: sons. Nada rodou ainda no
+motor do Roblox, então física e aparência não foram vistas: os roteiros de teste são
+[TESTE-ETAPA1.md](TESTE-ETAPA1.md) (primeira partida) e [TESTE-JOGO.md](TESTE-JOGO.md) (10 mapas,
+votação, duplas). A Etapa 4 (ajuste de dificuldade) depende do que esses testes mostrarem.
 
 ### Critério de "jogável" para cada mapa
 
