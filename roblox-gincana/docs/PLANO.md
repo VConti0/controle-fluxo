@@ -8,12 +8,18 @@ A meta interna é ter os 10 mapas jogáveis em qua 16/12 e usar os últimos dias
 Uma gincana de travessia: os jogadores largam juntos e cruzam uma pista cheia de
 obstáculos até a chegada. A cada rodada o servidor troca de mapa.
 
-### Regras (decisões minhas, ainda não confirmadas por você)
+### Regras
+
+Definido por você: de 1 a 50 jogadores por partida, todos contra todos, com dupla
+opcional. As demais linhas são decisões minhas, ainda não confirmadas.
 
 | Tema | Decisão | Por quê |
 |---|---|---|
-| Formato | Corrida todos contra todos, de 1 a 12 jogadores por servidor | É o formato mais simples de entender e funciona com qualquer número de jogadores |
+| Formato | Corrida todos contra todos, de 1 a 50 jogadores por partida (definido por você) | — |
+| Duplas | Opcionais: no lobby, um jogador convida outro e ele aceita; a dupla vale até um dos dois sair ou desfazer (definido por você que é opcional; o convite é decisão minha) | Quem quer correr sozinho não é obrigado a nada |
+| Como a dupla pontua | Em aberto, ver seção 6 | Muda a pontuação e a tela de resultado |
 | Jogar sozinho | Funciona: vira corrida contra o relógio, com melhor tempo pessoal | Você precisa conseguir testar sozinho no Studio |
+| Jogadores se atravessam | Um jogador não empurra nem bloqueia outro | Com 50 na pista, passagem estreita vira parede de gente e convite para atrapalhar |
 | Cair | Volta ao último checkpoint, sem eliminação | Ninguém fica parado assistindo; mantém todo mundo jogando |
 | Vitória | Ganha a rodada quem cruza a chegada primeiro; a colocação dá pontos que somam no placar do servidor | Dá motivo para jogar várias rodadas seguidas |
 | Fim da rodada | Limite de tempo por mapa; quando o primeiro chega, os demais têm 40 s | Evita rodada travada esperando o último |
@@ -22,7 +28,7 @@ obstáculos até a chegada. A cada rodada o servidor troca de mapa.
 ### Fora do escopo destas 2 semanas
 
 - Loja, Robux, passes, skins, pets.
-- Times dentro do jogo (a disputa é individual).
+- Times maiores que dupla.
 - Mapas modelados à mão ou com modelos 3D importados.
 - Recriar qualquer jogo existente: os mapas e obstáculos são originais, só o gênero é o mesmo.
 
@@ -84,7 +90,7 @@ resultado. Em cada equipe o Opus projeta e revisa, e os dois Sonnets implementam
 | Equipe | Área | Opus | Sonnet 1 | Sonnet 2 |
 |---|---|---|---|---|
 | 1 — Pista | Obstáculos e mapas | Desenha os mapas, define cada obstáculo, revisa | Obstáculos | Mapas e temas |
-| 2 — Sistemas | Partida e tela | Arquitetura da rodada, revisa | Rodada, checkpoints, pontuação | Tela do jogador, placar, dados salvos |
+| 2 — Sistemas | Partida e tela | Arquitetura da rodada, revisa | Rodada, checkpoints, pontuação, duplas | Tela do jogador, placar, dados salvos |
 
 O combinado entre as duas equipes é o formato do mapa: onde ficam largada, chegada,
 checkpoints numerados e zonas de queda. Ele é fechado na Etapa 0, antes de as
@@ -100,7 +106,7 @@ dita o calendário é a volta dos seus testes.
 |---|---|---|---|
 | 0. Fundação | ter 08/12 | Projeto montado, arquivo do jogo gerado aqui, lobby vazio, formato de mapa fechado | Abrir o arquivo no Studio e confirmar que carrega |
 | 1. Primeiro jogável | qui 10/12 | Partida completa em 1 mapa (Píer): largada, checkpoints, queda, chegada, placar; 6 obstáculos | Jogar uma partida inteira |
-| 2. Cinco mapas | dom 13/12 | Mapas 2 a 5, mais 5 obstáculos, votação de mapa, pontuação por colocação | Jogar os 5 e dizer o que está difícil, fácil ou quebrado |
+| 2. Cinco mapas | dom 13/12 | Mapas 2 a 5, mais 5 obstáculos, votação de mapa, pontuação por colocação, duplas | Jogar os 5 e dizer o que está difícil, fácil ou quebrado; testar dupla com um amigo |
 | 3. Dez mapas | qua 16/12 | Mapas 6 a 10, obstáculos restantes, melhores tempos salvos, sons | Jogar os 10 |
 | 4. Ajuste | sáb 19/12 | Dificuldade acertada pelo seu retorno, correções, tela final, teste com mais jogadores | Partida com amigos; publicar pelo Studio |
 | Folga | seg 21/12 | Reserva para o que escorregar | — |
@@ -118,11 +124,16 @@ dita o calendário é a volta dos seus testes.
 |---|---|---|
 | Não consigo abrir nem jogar o jogo daqui | Erros de física e de dificuldade só aparecem no seu teste | Validador, testes automáticos e imagens dos mapas; quatro testes seus no calendário |
 | Testes seus atrasam | O prazo escorrega junto, porque o ajuste depende deles | Meta interna de 10 mapas em 16/12, com 5 dias de reserva |
+| Não dá para testar com 50 jogadores antes de publicar | Lentidão ou largada apertada só aparecem com servidor cheio | Largada e pista largas para 50, obstáculos leves para o servidor, simulação de jogadores falsos na Etapa 4 |
 | Visual feito só de blocos | Aparência simples | Tema forte por mapa; modelos melhores ficam para depois do prazo |
 | Repositório do jogo ainda não existe | O trabalho fica estacionado num branch do `controle-fluxo` | Mudo tudo para `roblox-gincana` assim que você criar |
 
 ## 6. O que preciso de você
 
-1. Confirmar ou corrigir as regras da seção 1.
-2. Roblox Studio instalado e um horário para cada um dos quatro testes.
-3. Criar o repositório privado `roblox-gincana` quando puder.
+1. Dizer como a dupla pontua. Minha proposta: a dupla é classificada pela chegada
+   do segundo integrante e, em troca, quem cai volta no checkpoint mais avançado
+   que qualquer um dos dois já alcançou. Assim um jogador melhor consegue puxar
+   um amigo, mas os dois precisam cruzar a chegada.
+2. Confirmar ou corrigir as outras regras da seção 1.
+3. Roblox Studio instalado e um horário para cada um dos quatro testes.
+4. Criar o repositório privado `roblox-gincana` quando puder.
