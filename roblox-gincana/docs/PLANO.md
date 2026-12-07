@@ -11,15 +11,17 @@ obstáculos até a chegada. A cada rodada o servidor troca de mapa.
 ### Regras
 
 Definido por você: de 1 a 50 jogadores por partida, todos contra todos, com dupla
-opcional. As demais linhas são decisões minhas, ainda não confirmadas.
+opcional, e modos de jogo diferentes. As demais linhas são decisões minhas, ainda
+não confirmadas.
 
 | Tema | Decisão | Por quê |
 |---|---|---|
 | Formato | Corrida todos contra todos, de 1 a 50 jogadores por partida (definido por você) | — |
 | Duplas | Opcionais: no lobby, um jogador convida outro e ele aceita; a dupla vale até um dos dois sair ou desfazer (definido por você que é opcional; o convite é decisão minha) | Quem quer correr sozinho não é obrigado a nada |
-| Como a dupla pontua | Em aberto, ver seção 6 | Muda a pontuação e a tela de resultado |
+| Modos | O jogo tem modos diferentes; um modo é um conjunto de regras da rodada (definido por você). Quais modos existem e como se escolhe o modo estão em aberto, ver seção 6 | As regras abaixo marcadas "por modo" valem de um jeito em um modo e de outro em outro |
+| Como a dupla pontua | Por modo. Regra inicial: a dupla é classificada pela chegada do segundo integrante, e quem cai volta no checkpoint mais avançado dos dois | Um jogador melhor puxa um amigo, mas os dois precisam chegar |
 | Jogar sozinho | Funciona: vira corrida contra o relógio, com melhor tempo pessoal | Você precisa conseguir testar sozinho no Studio |
-| Jogadores se atravessam | Um jogador não empurra nem bloqueia outro | Com 50 na pista, passagem estreita vira parede de gente e convite para atrapalhar |
+| Jogadores se atravessam ou colidem | Por modo (definido por você): há modo em que se atravessam e modo em que colidem. O modo inicial é o que se atravessam | Com 50 na pista, colisão muda muito a corrida; as pistas são dimensionadas para os dois casos |
 | Cair | Volta ao último checkpoint, sem eliminação | Ninguém fica parado assistindo; mantém todo mundo jogando |
 | Vitória | Ganha a rodada quem cruza a chegada primeiro; a colocação dá pontos que somam no placar do servidor | Dá motivo para jogar várias rodadas seguidas |
 | Fim da rodada | Limite de tempo por mapa; quando o primeiro chega, os demais têm 40 s | Evita rodada travada esperando o último |
@@ -130,10 +132,8 @@ dita o calendário é a volta dos seus testes.
 
 ## 6. O que preciso de você
 
-1. Dizer como a dupla pontua. Minha proposta: a dupla é classificada pela chegada
-   do segundo integrante e, em troca, quem cai volta no checkpoint mais avançado
-   que qualquer um dos dois já alcançou. Assim um jogador melhor consegue puxar
-   um amigo, mas os dois precisam cruzar a chegada.
+1. Dizer quais modos você imagina e como o jogador escolhe o modo (votação no
+   intervalo, rodízio automático ou servidores separados por modo).
 2. Confirmar ou corrigir as outras regras da seção 1.
 3. Roblox Studio instalado e um horário para cada um dos quatro testes.
 4. Criar o repositório privado `roblox-gincana` quando puder.

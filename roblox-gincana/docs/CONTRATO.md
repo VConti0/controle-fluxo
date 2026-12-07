@@ -100,8 +100,10 @@ do `Workspace` fica ativo.
 
 ## 5. Jogadores
 
-- Jogadores não colidem entre si (grupo de colisão `Players`, da Equipe 2).
-  Obstáculos colidem com jogadores normalmente.
+- Se os jogadores colidem entre si depende do modo da rodada, controlado pela
+  Equipe 2 por grupos de colisão. A Equipe 1 não assume nenhum dos dois casos:
+  a pista precisa funcionar com 50 jogadores que se atravessam e com 50 que se
+  bloqueiam. Obstáculos colidem com jogadores normalmente.
 - O personagem usa velocidade e pulo padrão do Roblox (16 studs/s, pulo de
   7,2 studs), a não ser que o mapa mude a gravidade. A Equipe 1 dimensiona os
   vãos para isso.
