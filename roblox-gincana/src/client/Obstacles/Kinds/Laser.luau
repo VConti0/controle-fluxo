@@ -48,6 +48,9 @@ function Laser.start(ctx: Ctx)
 		local t = ctx.elapsed()
 		if t == nil then
 			-- Sem RoundStart: pose de repouso e sem perigo.
+			if sweepWorld then
+				beam.CFrame = originalCFrame
+			end
 			setVisible(true)
 			return
 		end

@@ -775,7 +775,7 @@ tests["pendulum: Pivot, Arm e Bob nas medidas da tabela, moldura em Geometry"] =
 	local t = at.Y
 	assert(sizeEq(root.Pivot.Size, Vector3.new(2, 2, 2)))
 	assert(root.Pivot.CFrame.Position == Vector3.new(0, t + 14, at.Z))
-	assert(root.Pivot.CFrame.Rotation == root.Pivot.CFrame.Rotation and root.Pivot.CFrame.LookVector == Vector3.new(0, 0, -1))
+	assert(root.Pivot.CFrame.LookVector == Vector3.new(0, 0, -1), "o Pivot não gira: balança em X")
 	assert(sizeEq(root.Bob.Size, Vector3.new(4, 4, 4)))
 	nearf(root.Bob.CFrame.Position.Y - 2, t + 1, "fundo do Bob em T + 1")
 	assert(sizeEq(root.Arm.Size, Vector3.new(0.8, 9, 0.8)))

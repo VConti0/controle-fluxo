@@ -178,7 +178,10 @@ local function canReach(a: Piece, b: Piece, gravity: number, solids: { Solid }):
 		for _, rb in positions(b) do
 			local gap = gapBetween(ra, rb)
 			local dh = entryY(b, rb) - exitY(a, ra)
-			local limit = jump.maxGap(dh, gravity, a.launch)
+			-- de uma corrente de ar sai-se sem pulo (launch 0): só se cai
+			local launch = if a.volume then 0 else a.launch
+			local vh = if a.volume then jump.WALK_SPEED else horizontalSpeed(a, ra, rb)
+			local limit = jump.maxGap(dh, gravity, launch, vh)
 			if not b.climbs and coveredBy(ra, rb, exitY(a, ra)) then
 				if bestOvershoot > 500 then
 					bestOvershoot = 500
@@ -279,6 +282,12 @@ local function solidReach(part: any, root: any?): Rect
 			if typeof(offset) == "Vector3" then
 				rect = union(rect, shifted(rect, offset.X, offset.Y, offset.Z))
 			end
+		elseif kind == "Laser" then
+			-- sem colisão, mas perigoso: o feixe e o fim do curso do Sweep
+			local offset = root:GetAttribute("Offset")
+			if typeof(offset) == "Vector3" then
+				rect = union(rect, shifted(rect, offset.X, offset.Y, offset.Z))
+			end
 		elseif kind == "Pendulum" then
 			local pivot = root:FindFirstChild("Pivot")
 			if pivot and pivot:IsA("BasePart") then
@@ -324,6 +333,10 @@ local function collect(map: any, fail: (string) -> ()): ({ Piece }, { [number]: 
 		end
 		local sweep = inst:GetAttribute("RouteSweep")
 		local launch = inst:GetAttribute("RouteLaunch")
+		local drift = inst:GetAttribute("RouteDrift")
+		local slippery = inst:GetAttribute("RouteSlippery")
+		local isVolume = inst:GetAttribute("RouteVolume") == true
+		local isRamp = inst:GetAttribute("RouteRamp") == true
 		local piece: Piece = {
 			part = inst,
 			label = labelOf(inst, map),
@@ -332,6 +345,11 @@ local function collect(map: any, fail: (string) -> ()): ({ Piece }, { [number]: 
 			sweep = if typeof(sweep) == "Vector3" then sweep else nil,
 			launch = if type(launch) == "number" then launch else nil,
 			climbs = isRamp or isVolume,
+			volume = isVolume,
+			-- rampa: o topo da ponta baixa fica Size.Y * cos(inclinação) acima do minY da caixa
+			rampLift = if isRamp and not isVolume then inst.Size.Y * inst.CFrame.UpVector.Y else 0,
+			drift = if typeof(drift) == "Vector3" then drift else nil,
+			slippery = if type(slippery) == "number" then slippery else nil,
 		}
 		table.insert(pieces, piece)
 		byStep[step] = byStep[step] or {}

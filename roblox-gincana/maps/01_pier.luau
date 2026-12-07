@@ -41,9 +41,10 @@ return function(): any
 	m:gap(4)
 	m:checkpoint({ length = 12 })
 
-	-- T4 Varredor (101..141): ponta a 22 studs/s; sem grade, quem é varrido cai na água.
+	-- T4 Varredor (101..141): ponta a 21 studs/s; sem grade, quem é varrido cai na água. O braço vai
+	-- de 107 a 141, a 6 studs do checkpoint, para ninguém reaparecer já dentro do alcance.
 	local sweepDeck = m:floor({ length = 40 })
-	m:sweeper({ at = sweepDeck:at(20), radius = 18, speed = 70 })
+	m:sweeper({ at = sweepDeck:at(23), radius = 17, speed = 70 })
 
 	-- T5 Bate-estacas (141..181)
 	local pressDeck = m:floor({ length = 40 })

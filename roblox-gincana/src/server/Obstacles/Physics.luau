@@ -167,11 +167,23 @@ function Physics.release(ctx: Ctx, part: BasePart, density: number)
 	local originalProperties = part.CustomPhysicalProperties
 	part.CustomPhysicalProperties = PhysicalProperties.new(density, 0.5, 0, 1, 1)
 	part.Anchored = false
-	local ok, err = pcall(function()
-		part:SetNetworkOwner(nil)
-	end)
-	if not ok then
-		warn(`[Obstacles] SetNetworkOwner(nil) falhou em {part:GetFullName()}: {err}`)
+	-- Peças soldadas soltas uma a uma (Arm e Bob do pêndulo): enquanto outra peça da mesma montagem
+	-- rígida ainda está ancorada, SetNetworkOwner dá erro. Pula; o release da última peça da
+	-- montagem define o dono de todas.
+	local heldByAnchored = false
+	for _, other in part:GetConnectedParts(true) do
+		if other ~= part and other.Anchored then
+			heldByAnchored = true
+			break
+		end
+	end
+	if not heldByAnchored then
+		local ok, err = pcall(function()
+			part:SetNetworkOwner(nil)
+		end)
+		if not ok then
+			warn(`[Obstacles] SetNetworkOwner(nil) falhou em {part:GetFullName()}: {err}`)
+		end
 	end
 	-- Registrado depois das constraints: roda antes delas na limpeza (ordem inversa).
 	ctx.own(function()

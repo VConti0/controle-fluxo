@@ -85,7 +85,7 @@ tests["trechos nos z da especificacao"] = function()
 	expect(map.Finish, 395, 411)
 	near(map.Finish.CFrame.Position.Y + map.Finish.Size.Y / 2, 9.5, "topo da chegada")
 	local sweeperZ = map.Obstacles.Sweeper_1.Hub.CFrame.Position.Z
-	near(sweeperZ, 121, "varredor em z=121")
+	near(sweeperZ, 124, "varredor em z=124")
 	local xs = {}
 	for _, root in map.Obstacles:GetChildren() do
 		if root:GetAttribute("Type") == "Press" then
