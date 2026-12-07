@@ -61,4 +61,42 @@ function Format.names(list: { string }): string
 	return head .. " & " .. list[count]
 end
 
+-- "0 votos", "1 voto", "2 votos".
+function Format.votes(count: number): string
+	local n = math.max(0, math.floor(count))
+	if n == 1 then
+		return "1 voto"
+	end
+	return string.format("%d votos", n)
+end
+
+-- Sublinha de uma dupla no resultado: "Ana 0:58.10 · Bia 1:01.02". Tempo negativo = não chegou.
+-- Se as duas listas têm tamanhos diferentes, usa só os pares completos.
+function Format.memberTimes(names: { string }, times: { number }): string
+	local parts: { string } = {}
+	for index = 1, math.min(#names, #times) do
+		local time = times[index]
+		local text = if time >= 0 then Format.time(time) else "não chegou"
+		table.insert(parts, names[index] .. " " .. text)
+	end
+	return table.concat(parts, " · ")
+end
+
+-- Rodapé do resultado do próprio jogador. `best` e `previous` negativos = sem informação.
+--   novo recorde:  "Seu tempo: 1:01.10 · novo recorde! (antes 1:02.35)"
+--   sem novo:      "Seu tempo: 1:01.10 · recorde: 0:59.80"
+--   sem recorde:   "Seu tempo: 1:01.10"
+function Format.ownResult(time: number, newRecord: boolean, previous: number, best: number): string
+	local line = "Seu tempo: " .. Format.time(time)
+	if newRecord then
+		line ..= " · novo recorde!"
+		if previous >= 0 then
+			line ..= " (antes " .. Format.time(previous) .. ")"
+		end
+	elseif best >= 0 then
+		line ..= " · recorde: " .. Format.time(best)
+	end
+	return line
+end
+
 return Format

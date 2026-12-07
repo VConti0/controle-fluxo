@@ -31,8 +31,12 @@ export type Context = {
 	roundString: (name: string, default: string) -> string,
 	meNumber: (name: string, default: number) -> number,
 	meBool: (name: string, default: boolean) -> boolean,
-	-- Painéis abertos; o botão da fila some atrás do resultado.
-	flags: { resultsOpen: boolean, scoreboardOpen: boolean },
+	meString: (name: string, default: string) -> string,
+	-- Painéis abertos; o botão da fila some atrás do resultado. voteHeight é a altura (em pixels)
+	-- que o painel de votação ocupa logo abaixo da barra do topo (0 = escondido): os cartões de
+	-- convite e avisos de dupla descem por baixo dele. partnerLine é verdadeiro enquanto a linha do
+	-- parceiro está na tela (as linhas de prazo e aviso da corrida descem 30 pixels).
+	flags: { resultsOpen: boolean, scoreboardOpen: boolean, voteHeight: number, partnerLine: boolean },
 }
 
 export type Column = {

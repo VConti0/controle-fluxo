@@ -79,6 +79,11 @@ return {
 		GetServerTimeNow = "method",
 		Raycast = "method",
 		GetPartBoundsInRadius = "method",
+		CurrentCamera = "prop",
+	},
+	Camera = {
+		CameraSubject = "prop",
+		CameraType = "prop",
 	},
 	RunService = {
 		IsServer = "method",

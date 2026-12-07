@@ -6,6 +6,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local State = require(Shared:WaitForChild("Net"):WaitForChild("State") :: ModuleScript)
 local Remotes = require(Shared:WaitForChild("Net"):WaitForChild("Remotes") :: ModuleScript)
 local Format = require(Shared:WaitForChild("Logic"):WaitForChild("Format") :: ModuleScript)
+local Names = require(script.Parent.Names)
 local Theme = require(script.Parent.Theme)
 
 local Results = {}
@@ -18,6 +19,7 @@ type ResultRow = {
 	time: number,
 	checkpoint: number,
 	points: number,
+	memberTimes: { number }?, -- mesma ordem de userIds; -1 = não chegou (opcional: servidor antigo não manda)
 }
 type ResultsPayload = {
 	roundId: number,
@@ -29,7 +31,9 @@ type ResultsPayload = {
 }
 
 local ROW_HEIGHT = 32
-local ROW_STEP = ROW_HEIGHT + 2 -- altura + Padding do UIListLayout
+local DUO_ROW_HEIGHT = 52 -- linha de dupla: a linha normal mais a sublinha com os dois tempos
+local ROW_GAP = 2 -- Padding do UIListLayout
+local FOOTER_HEIGHT = 26
 
 local COLUMNS: { Theme.Column } = {
 	{ position = UDim2.new(0, 6, 0, 0), size = UDim2.new(0, 44, 1, 0), align = Enum.TextXAlignment.Left },
@@ -37,6 +41,30 @@ local COLUMNS: { Theme.Column } = {
 	{ position = UDim2.new(1, -196, 0, 0), size = UDim2.new(0, 150, 1, 0), align = Enum.TextXAlignment.Right },
 	{ position = UDim2.new(1, -44, 0, 0), size = UDim2.new(0, 40, 1, 0), align = Enum.TextXAlignment.Right },
 }
+
+-- Mesmas colunas, mas só na parte de cima da linha de dupla (a sublinha ocupa o resto).
+local DUO_COLUMNS: { Theme.Column } = {}
+for index, column in COLUMNS do
+	DUO_COLUMNS[index] = {
+		position = column.position,
+		size = UDim2.new(column.size.X.Scale, column.size.X.Offset, 0, ROW_HEIGHT - 2),
+		align = column.align,
+	}
+end
+
+-- memberTimes só vale se tiver um número por jogador da inscrição.
+local function memberTimesOf(row: ResultRow): { number }?
+	local times = row.memberTimes
+	if type(times) ~= "table" or #row.userIds < 2 or #times ~= #row.userIds then
+		return nil
+	end
+	for _, value in times do
+		if type(value) ~= "number" then
+			return nil
+		end
+	end
+	return times
+end
 
 local function isPayload(value: any): boolean
 	return type(value) == "table" and type((value :: any).rows) == "table"
@@ -64,6 +92,14 @@ function Results.new(gui: ScreenGui, ctx: Theme.Context): Theme.Part
 	list.Size = UDim2.new(1, -16, 1, -48 - 60)
 	list.ZIndex = 11
 
+	-- Rodapé do próprio jogador: "Seu tempo: 1:01.10 · novo recorde! (antes 1:02.35)".
+	local footer = Theme.label(panel, "Footer", 20)
+	footer.AnchorPoint = Vector2.new(0.5, 1)
+	footer.Position = UDim2.new(0.5, 0, 1, -56)
+	footer.Size = UDim2.new(1, -16, 0, FOOTER_HEIGHT)
+	footer.ZIndex = 11
+	footer.Visible = false
+
 	local closeButton = Theme.button(panel, "Close", "Fechar", Theme.DANGER)
 	closeButton.AnchorPoint = Vector2.new(0.5, 1)
 	closeButton.Position = UDim2.new(0.5, 0, 1, -8)
@@ -74,6 +110,7 @@ function Results.new(gui: ScreenGui, ctx: Theme.Context): Theme.Part
 	local dismissed = false
 	local rendered: ResultsPayload? = nil
 	local pendingScrollY: number? = nil
+	local ownTime: number? = nil -- o tempo do próprio jogador na rodada exibida; nil = não chegou
 
 	closeButton.Activated:Connect(function()
 		dismissed = true
@@ -101,6 +138,9 @@ function Results.new(gui: ScreenGui, ctx: Theme.Context): Theme.Part
 		Theme.setText(title, heading)
 
 		local ownIndex: number? = nil
+		local ownY = 0
+		local y = 0 -- posição da linha no canvas, para rolar até a do próprio jogador
+		ownTime = nil
 		for index, row in data.rows do
 			local mine = false
 			for _, userId in row.userIds do
@@ -114,7 +154,9 @@ function Results.new(gui: ScreenGui, ctx: Theme.Context): Theme.Part
 				names[nameIndex] = if row.userIds[nameIndex] == myId then "Você" else name
 			end
 
-			local frame, cells = Theme.row(list, ROW_HEIGHT, COLUMNS)
+			local memberTimes = memberTimesOf(row)
+			local height = if memberTimes then DUO_ROW_HEIGHT else ROW_HEIGHT
+			local frame, cells = Theme.row(list, height, if memberTimes then DUO_COLUMNS else COLUMNS)
 			frame.LayoutOrder = index
 			frame.ZIndex = 11
 			for _, cell in cells do
@@ -128,12 +170,40 @@ function Results.new(gui: ScreenGui, ctx: Theme.Context): Theme.Part
 				cells[3].Text = string.format("não chegou · CP %d/%d", row.checkpoint, data.checkpointCount)
 			end
 			cells[4].Text = if row.points > 0 then string.format("+%d", row.points) else ""
+			if memberTimes then
+				-- Sublinha menor e apagada: "Ana 0:58.10 · Bia 1:01.02".
+				local sub = Instance.new("TextLabel")
+				sub.Name = "MemberTimes"
+				sub.BackgroundTransparency = 1
+				sub.Font = Theme.FONT
+				sub.TextSize = Theme.MIN_TEXT
+				sub.TextColor3 = Theme.MUTED
+				sub.TextXAlignment = Enum.TextXAlignment.Left
+				sub.TextTruncate = Enum.TextTruncate.AtEnd
+				sub.Position = UDim2.new(0, 54, 0, ROW_HEIGHT - 4)
+				sub.Size = UDim2.new(1, -54 - 8, 0, DUO_ROW_HEIGHT - ROW_HEIGHT + 2)
+				sub.Text = Format.memberTimes(names, memberTimes)
+				sub.ZIndex = 12
+				sub.Parent = frame
+			end
 			if mine then
 				ownIndex = index
+				ownY = y
 				for _, cell in cells do
 					cell.TextColor3 = Theme.GOLD
 				end
+				-- O tempo do próprio jogador: o dele na dupla, ou o da linha.
+				local own = row.time
+				if memberTimes then
+					for memberIndex, userId in row.userIds do
+						if userId == myId then
+							own = memberTimes[memberIndex]
+						end
+					end
+				end
+				ownTime = if own >= 0 then own else nil
 			end
+			y += height + ROW_GAP
 		end
 
 		if #data.rows == 0 then
@@ -145,7 +215,7 @@ function Results.new(gui: ScreenGui, ctx: Theme.Context): Theme.Part
 
 		-- O canvas só tem tamanho depois do layout; a rolagem acontece num quadro seguinte.
 		list.CanvasPosition = Vector2.new(0, 0)
-		pendingScrollY = if ownIndex then math.max(0, (ownIndex - 1) * ROW_STEP - ROW_STEP * 2) else nil
+		pendingScrollY = if ownIndex then math.max(0, ownY - 2 * (ROW_HEIGHT + ROW_GAP)) else nil
 	end
 
 	-- RaceResults pode chegar antes de o cliente ligar; a conexão fica fora do fluxo principal.
@@ -189,6 +259,24 @@ function Results.new(gui: ScreenGui, ctx: Theme.Context): Theme.Part
 				if not ok then
 					warn("[Gincana] falha ao montar o resultado: " .. tostring(err))
 				end
+			end
+
+			-- O rodapé é refeito a cada quadro: NewRecord e PersonalBest podem replicar um instante
+			-- depois do aviso de resultado. Com DataStatus "off" não há recorde na tela.
+			local time = ownTime
+			local footerText = ""
+			if time ~= nil then
+				local dataOff = ctx.meString(Names.Player.DataStatus, "ok") == "off"
+				local newRecord = not dataOff and ctx.meBool(Names.Player.NewRecord, false)
+				local best = if dataOff then -1 else ctx.meNumber(Names.Player.PersonalBest, -1)
+				footerText = Format.ownResult(time, newRecord, ctx.meNumber(Names.Player.PreviousBest, -1), best)
+				Theme.setColor(footer, if newRecord then Theme.GOLD else Theme.TEXT)
+			end
+			Theme.setText(footer, footerText)
+			Theme.setVisible(footer, footerText ~= "")
+			local listHeight = if footerText ~= "" then -48 - 60 - FOOTER_HEIGHT - 4 else -48 - 60
+			if list.Size.Y.Offset ~= listHeight then
+				list.Size = UDim2.new(1, -16, 1, listHeight)
 			end
 
 			local scrollY = pendingScrollY

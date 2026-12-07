@@ -15,6 +15,10 @@ local RaceHud = require(script.Parent.RaceHud)
 local Results = require(script.Parent.Results)
 local Scoreboard = require(script.Parent.Scoreboard)
 local FallFlash = require(script.Parent.FallFlash)
+local VotePanel = require(script.Parent.VotePanel)
+local DuoPanel = require(script.Parent.DuoPanel)
+local PartnerHud = require(script.Parent.PartnerHud)
+local Spectate = require(script.Parent.Spectate)
 
 local Hud = {}
 
@@ -57,7 +61,11 @@ local function makeContext(player: Player): Theme.Context
 			local value = player:GetAttribute(name)
 			return if type(value) == "boolean" then value else default
 		end,
-		flags = { resultsOpen = false, scoreboardOpen = false },
+		meString = function(name: string, default: string): string
+			local value = player:GetAttribute(name)
+			return if type(value) == "string" then value else default
+		end,
+		flags = { resultsOpen = false, scoreboardOpen = false, voteHeight = 0, partnerLine = false },
 	}
 	return ctx
 end
@@ -83,6 +91,11 @@ local function build()
 		{ name = "RaceHud", build = RaceHud.new },
 		{ name = "Countdown", build = Countdown.new },
 		{ name = "Results", build = Results.new },
+		-- VotePanel antes de DuoPanel: o convite e os avisos descem por baixo da votação.
+		{ name = "VotePanel", build = VotePanel.new },
+		{ name = "DuoPanel", build = DuoPanel.new },
+		{ name = "PartnerHud", build = PartnerHud.new },
+		{ name = "Spectate", build = Spectate.new },
 		{ name = "QueueButton", build = QueueButton.new },
 		{ name = "Scoreboard", build = Scoreboard.new },
 		{ name = "FallFlash", build = FallFlash.new },

@@ -1320,6 +1320,43 @@ function World:_impl()
 	method("Workspace", "GetPartBoundsInRadius", function(_raw, position, radius, params)
 		return world:partsInRadius(position, radius, params)
 	end)
+	-- Câmera: cada cliente tem a sua (fora da árvore, como detalhe do motor); o servidor não tem.
+	-- Padrão do Roblox com o personagem carregado: CameraType Custom e CameraSubject = o próprio
+	-- Humanoid, que o motor reata a cada renascimento do personagem (spawnCharacter apaga a escolha).
+	prop("Workspace", "CurrentCamera", function(_, _raw)
+		local side = world.sched.current
+		if side == nil or side.kind ~= "client" then
+			return nil
+		end
+		if side.cameraRaw == nil then
+			local camera = roblox.Instance.new("Camera")
+			camera.Name = "Camera"
+			side.cameraRaw = camera
+			world:_data(camera).cameraSide = side
+		end
+		return world:wrap(side.cameraRaw)
+	end, nil)
+	prop("Camera", "CameraSubject", function(_, raw)
+		local d = world:_data(raw)
+		if d.subject ~= nil then
+			return world:wrap(d.subject)
+		end
+		local character = d.cameraSide and d.cameraSide.playerRaw.Character
+		return world:wrap(character and character:FindFirstChildOfClass("Humanoid"))
+	end, function(_, raw, value)
+		if value ~= nil and not (nativeTypeof(value) == "Instance" and (value:IsA("Humanoid") or value:IsA("BasePart"))) then
+			error("CameraSubject espera Humanoid ou BasePart", 4)
+		end
+		world:_data(raw).subject = value
+	end)
+	prop("Camera", "CameraType", function(_, raw)
+		return world:_data(raw).cameraType or roblox.Enum.CameraType.Custom
+	end, function(_, raw, value)
+		if nativeTypeof(value) ~= "EnumItem" or value.EnumType ~= roblox.Enum.CameraType then
+			error("CameraType espera Enum.CameraType", 4)
+		end
+		world:_data(raw).cameraType = value
+	end)
 
 	-- RunService
 	method("RunService", "IsServer", function(_raw)
@@ -1631,6 +1668,10 @@ function World:spawnCharacter(playerRaw)
 	humanoid.Parent = model
 	model.PrimaryPart = root
 	playerRaw.Character = model
+	local clientSide = self.sideOfPlayer[playerRaw]
+	if clientSide and clientSide.cameraRaw then
+		self:_data(clientSide.cameraRaw).subject = nil -- o Roblox reata a câmera ao novo personagem
+	end
 	self:_setParent(model, self.workspaceRaw)
 	local sig = self:_data(playerRaw).signals.CharacterAdded
 	if sig then
@@ -2582,7 +2623,11 @@ end
 
 -- Toque/clique num botão: só funciona se ele está desenhado na tela.
 function World:click(player, path: string): boolean
-	local raw = self:findGui(player, path)
+	return self:clickGui(player, self:findGui(player, path))
+end
+
+-- O mesmo toque, num botão já encontrado (linhas de lista, que não têm nome único).
+function World:clickGui(player, raw): boolean
 	if raw == nil or not raw:IsA("GuiButton") or not self:guiShown(raw) then
 		return false
 	end
@@ -2600,6 +2645,62 @@ function World:click(player, path: string): boolean
 	end
 	self.sched:flush()
 	return true
+end
+
+-- Apoio de roteiro: o que a câmera do cliente mostra. Devolve { subject = Instance?, cameraType = EnumItem }.
+function World:cameraOf(player)
+	local side = self:sideOf(player)
+	local camera = self:runAs(side, function()
+		return self:wrap(self.workspaceRaw).CurrentCamera
+	end)
+	if camera == nil then
+		return { subject = nil, cameraType = nil }
+	end
+	return { subject = self:unwrap(camera.CameraSubject), cameraType = camera.CameraType }
+end
+
+-- Apoio de roteiro: simula, no servidor, o que um servidor das Etapas 2 e 3 faria na rede
+-- (nomes da docs/equipe2-etapas2-3.md, seção 4). Servem a cenários que exercitam a tela contra o
+-- servidor de hoje; nenhum código do jogo passa por aqui.
+function World:serverRemote(name: string): any
+	local folder = self.gameRaw:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+	assert(folder, "sem ReplicatedStorage.Remotes")
+	local existing = folder:FindFirstChild(name)
+	if existing then
+		return existing
+	end
+	local remote = roblox.Instance.new("RemoteEvent")
+	remote.Name = name
+	self:_setParent(remote, folder)
+	self.sched:flush()
+	return remote
+end
+
+function World:setRoundAttr(name: string, value: any)
+	self:_setAttribute(self:roundState(), name, value)
+	self.sched:flush()
+end
+
+function World:setPlayerAttr(player, name: string, value: any)
+	self:_setAttribute(self:unwrap(player), name, value)
+	self.sched:flush()
+end
+
+function World:fireClient(player, remoteName: string, ...)
+	local remote = self:serverRemote(remoteName)
+	local side = self:sideOf(player)
+	self:_queueRemote(remote, "client", side, table.pack(...))
+end
+
+-- Pedidos que os clientes mandaram ao servidor por esse remote (do registro de rede).
+function World:clientRequests(remoteName: string): { any }
+	local list = {}
+	for _, item in self.remoteLog do
+		if item.remote == remoteName and item.direction == "C->S" then
+			table.insert(list, item)
+		end
+	end
+	return list
 end
 
 -- Botão "Redefinir" do menu do Roblox.

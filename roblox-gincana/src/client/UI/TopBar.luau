@@ -1,10 +1,12 @@
 --!strict
 -- Barra do topo (centro): a linha principal de estado, para todos os jogadores.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local State = require(Shared:WaitForChild("Net"):WaitForChild("State") :: ModuleScript)
 local Format = require(Shared:WaitForChild("Logic"):WaitForChild("Format") :: ModuleScript)
+local Names = require(script.Parent.Names)
 local Theme = require(script.Parent.Theme)
 
 local TopBar = {}
@@ -67,6 +69,16 @@ function TopBar.new(gui: ScreenGui, ctx: Theme.Context): Theme.Part
 			if finished then
 				local place = ctx.meNumber(P.Place, 0)
 				local finishTime = ctx.meNumber(P.FinishTime, -1)
+				-- Dupla em "o segundo chega": quem chegou primeiro espera o parceiro (Place ainda 0).
+				local partner = Players:GetPlayerByUserId(math.floor(ctx.meNumber(P.PartnerUserId, 0)))
+				if place < 1 and partner ~= nil and partner:GetAttribute(P.Finished) ~= true then
+					local deadline = ctx.roundNumber(R.Deadline, 0)
+					local waiting = "Você chegou! Esperando " .. partner.DisplayName .. "…"
+					if deadline > now then
+						waiting ..= " " .. Format.clock(deadline - now)
+					end
+					return waiting
+				end
 				local parts = "Você chegou!"
 				if place >= 1 then
 					parts ..= " " .. Format.ordinal(place)
@@ -99,6 +111,17 @@ function TopBar.new(gui: ScreenGui, ctx: Theme.Context): Theme.Part
 				local line = "Próxima rodada em " .. clock
 				if clock == "" then
 					line = "Próxima rodada"
+				end
+				-- Com votação aberta o mapa e a variação ainda não estão decididos.
+				local options = math.floor(ctx.roundNumber(Names.Round.VoteOptionCount, 0))
+				if options >= 2 then
+					return if clock == "" then "Vote no próximo mapa" else "Vote no próximo mapa · " .. clock
+				elseif options == 1 then
+					local mapName = ctx.roundString(Names.voteAttr("MapName", 1), "")
+					variant = ctx.roundString(Names.voteAttr("VariantName", 1), "")
+					if mapName ~= "" then
+						line ..= " · " .. mapName
+					end
 				end
 				if variant ~= "" then
 					line ..= " · " .. variant

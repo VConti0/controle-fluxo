@@ -86,6 +86,14 @@ function RaceHud.new(gui: ScreenGui, ctx: Theme.Context): Theme.Part
 				currentUntil = 0
 			end
 
+			-- Com a linha do parceiro na tela (30 px), prazo e aviso descem.
+			local shift = if ctx.flags.partnerLine then 30 else 0
+			if deadlineLine.Position.Y.Offset ~= 92 + shift then
+				deadlineLine.Position = UDim2.new(0.5, 0, 0, 92 + shift)
+				announceLine.Position = UDim2.new(0.5, 0, 0, 122 + shift)
+				waiting.Position = UDim2.new(0.5, 0, if shift > 0 then 0.56 else 0.45, 0)
+			end
+
 			if not racing then
 				Theme.setVisible(checkpointLine, false)
 				Theme.setVisible(deadlineLine, false)

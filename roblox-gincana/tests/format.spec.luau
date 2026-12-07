@@ -59,4 +59,24 @@ tests["names: vazio, um, dois e tres"] = function()
 	assert(Format.names({ "Ana", "Bia", "Cid" }) == "Ana, Bia & Cid")
 end
 
+tests["votes: singular e plural"] = function()
+	assert(Format.votes(0) == "0 votos", Format.votes(0))
+	assert(Format.votes(1) == "1 voto", Format.votes(1))
+	assert(Format.votes(2) == "2 votos", Format.votes(2))
+	assert(Format.votes(-3) == "0 votos", Format.votes(-3))
+end
+
+tests["memberTimes: dois tempos e nao chegou"] = function()
+	assert(Format.memberTimes({ "Ana", "Bia" }, { 58.1, 61.02 }) == "Ana 0:58.10 · Bia 1:01.02")
+	assert(Format.memberTimes({ "Ana", "Bia" }, { 58.1, -1 }) == "Ana 0:58.10 · Bia não chegou")
+	assert(Format.memberTimes({ "Ana" }, {}) == "")
+end
+
+tests["ownResult: novo recorde, recorde antigo, sem recorde"] = function()
+	assert(Format.ownResult(61.1, true, 62.35, 61.1) == "Seu tempo: 1:01.10 · novo recorde! (antes 1:02.35)")
+	assert(Format.ownResult(61.1, true, -1, 61.1) == "Seu tempo: 1:01.10 · novo recorde!")
+	assert(Format.ownResult(61.1, false, -1, 59.8) == "Seu tempo: 1:01.10 · recorde: 0:59.80")
+	assert(Format.ownResult(61.1, false, -1, -1) == "Seu tempo: 1:01.10")
+end
+
 return tests
