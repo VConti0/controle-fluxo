@@ -3,11 +3,11 @@
 
 local Entries = {}
 
--- `pairs` mapeia userId -> userId do parceiro (basta uma das direções). A dupla só vale se os dois estão
+-- `partners` mapeia userId -> userId do parceiro (basta uma das direções). A dupla só vale se os dois estão
 -- na foto e a variação permite; senão cada um corre solo. A ordem segue `userIds`.
 function Entries.build(
 	userIds: { number },
-	pairs: { [number]: number },
+	partners: { [number]: number },
 	duosAllowed: boolean
 ): { { userIds: { number } } }
 	local present: { [number]: boolean } = {}
@@ -22,10 +22,10 @@ function Entries.build(
 			used[id] = true
 			local partner: number? = nil
 			if duosAllowed then
-				local candidate = pairs[id]
+				local candidate = partners[id]
 				if candidate == nil then
 					-- procura quem aponta para este jogador
-					for from, to in pairs do
+					for from, to in partners do
 						if to == id then
 							candidate = from
 							break

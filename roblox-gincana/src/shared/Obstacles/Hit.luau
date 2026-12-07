@@ -21,9 +21,9 @@ end
 -- Algum dos 3 pontos do personagem dentro da caixa.
 function Hit.characterInBox(cf: CFrame, size: Vector3, rootPos: Vector3, margin: number): boolean
 	-- Deslocar o ponto `dy` no eixo Y do mundo muda o ponto local em dy * (linha Y da rotação),
-	-- o que evita construir um Vector3 aqui.
+	-- o que evita construir um Vector3 aqui. O eixo Z do objeto é o oposto de LookVector.
 	local base = cf:PointToObjectSpace(rootPos)
-	local rx, ry, rz = cf.RightVector.Y, cf.UpVector.Y, cf.LookVector.Y
+	local rx, ry, rz = cf.RightVector.Y, cf.UpVector.Y, -cf.LookVector.Y
 	local hx, hy, hz = size.X / 2 + margin, size.Y / 2 + margin, size.Z / 2 + margin
 	for _, dy in { -FEET_DROP, 0, HEAD_RISE } do
 		if

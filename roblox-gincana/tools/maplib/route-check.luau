@@ -1,0 +1,411 @@
+-- Validador de travessia (docs/equipe1-pista.md, seção 4): confere se um mapa é atravessável por
+-- quem pula de verdade e se cabe 50 jogadores. Devolve a lista de problemas (vazia = ok).
+-- Só lê o que o maplib grava: atributos Route* nas peças, etiquetas e o KillY do modelo.
+
+local roblox = require("@lune/roblox")
+local jump = require("./jump")
+
+local Vector3 = roblox.Vector3
+
+local SWEEP_STEPS = 10 -- 11 posições: s = 0, 0.1 .. 1
+local MIN_PASS_WIDTH = 24 -- largura útil de cada passo para 50 jogadores
+local MIN_SAFE_WIDTH = 40 -- Checkpoint e Finish
+local MIN_SAFE_DEPTH = 12
+local KILL_CLEARANCE = 10 -- todo topo de rota fica pelo menos isto acima de KillY
+local DETECT_HEIGHT = 14 -- altura da área de detecção (contrato, seção 2)
+local EPS = 1e-6
+
+type Rect = { minX: number, maxX: number, minZ: number, maxZ: number, minY: number, maxY: number }
+
+-- Caixa alinhada aos eixos (no mundo) de uma peça, mesmo girada.
+local function aabbOf(part: any): Rect
+	local cf, size = part.CFrame, part.Size
+	local r = { minX = math.huge, maxX = -math.huge, minZ = math.huge, maxZ = -math.huge, minY = math.huge, maxY = -math.huge }
+	for sx = -1, 1, 2 do
+		for sy = -1, 1, 2 do
+			for sz = -1, 1, 2 do
+				local p = cf:PointToWorldSpace(Vector3.new(sx * size.X / 2, sy * size.Y / 2, sz * size.Z / 2))
+				r.minX, r.maxX = math.min(r.minX, p.X), math.max(r.maxX, p.X)
+				r.minY, r.maxY = math.min(r.minY, p.Y), math.max(r.maxY, p.Y)
+				r.minZ, r.maxZ = math.min(r.minZ, p.Z), math.max(r.maxZ, p.Z)
+			end
+		end
+	end
+	return r
+end
+
+local function shifted(r: Rect, dx: number, dy: number, dz: number): Rect
+	return { minX = r.minX + dx, maxX = r.maxX + dx, minY = r.minY + dy, maxY = r.maxY + dy, minZ = r.minZ + dz, maxZ = r.maxZ + dz }
+end
+
+local function union(a: Rect, b: Rect): Rect
+	return {
+		minX = math.min(a.minX, b.minX), maxX = math.max(a.maxX, b.maxX),
+		minY = math.min(a.minY, b.minY), maxY = math.max(a.maxY, b.maxY),
+		minZ = math.min(a.minZ, b.minZ), maxZ = math.max(a.maxZ, b.maxZ),
+	}
+end
+
+local function overlaps(a: Rect, b: Rect): boolean
+	return a.minX < b.maxX - EPS and a.maxX > b.minX + EPS
+		and a.minY < b.maxY - EPS and a.maxY > b.minY + EPS
+		and a.minZ < b.maxZ - EPS and a.maxZ > b.minZ + EPS
+end
+
+-- Distância entre os retângulos em XZ (0 se encostam ou se sobrepõem).
+local function gapBetween(a: Rect, b: Rect): number
+	local dx = math.max(0, a.minX - b.maxX, b.minX - a.maxX)
+	local dz = math.max(0, a.minZ - b.maxZ, b.minZ - a.maxZ)
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+local function fmt(n: number): string
+	local text = string.format("%.2f", n)
+	text = text:gsub("0+$", ""):gsub("%.$", "")
+	return text
+end
+
+type Piece = {
+	part: any,
+	label: string,
+	step: number,
+	rect: Rect, -- em repouso
+	sweep: any?, -- Vector3
+	launch: number?,
+	climbs: boolean, -- rampa ou volume: entra pela base e sai pelo topo
+}
+
+-- Posições possíveis da peça: repouso, ou 11 pontos do repouso até repouso + RouteSweep.
+local function positions(piece: Piece): { Rect }
+	if not piece.sweep then
+		return { piece.rect }
+	end
+	local list = {}
+	for k = 0, SWEEP_STEPS do
+		local s = k / SWEEP_STEPS
+		table.insert(list, shifted(piece.rect, piece.sweep.X * s, piece.sweep.Y * s, piece.sweep.Z * s))
+	end
+	return list
+end
+
+local function entryY(piece: Piece, r: Rect): number
+	return if piece.climbs then r.minY else r.maxY
+end
+
+local function exitY(_piece: Piece, r: Rect): number
+	return r.maxY
+end
+
+type Verdict = { ok: boolean, reason: string }
+
+-- Pode-se ir de `a` para `b`? Avalia todas as posições de uma e da outra e vale a melhor.
+-- Sem sucesso, devolve o motivo da combinação mais próxima de passar.
+local function canReach(a: Piece, b: Piece, gravity: number): Verdict
+	local bestOvershoot = math.huge
+	local reason = ""
+	for _, ra in positions(a) do
+		for _, rb in positions(b) do
+			local gap = gapBetween(ra, rb)
+			local dh = entryY(b, rb) - exitY(a, ra)
+			local limit = jump.maxGap(dh, gravity, a.launch)
+			if limit == nil then
+				local over = 1000 + dh
+				if over < bestOvershoot then
+					bestOvershoot = over
+					reason = `subida de {fmt(dh)} de {a.label} a {b.label} (máx {fmt(jump.maxRise(gravity, a.launch))})`
+				end
+			elseif gap <= limit + 1e-9 then
+				return { ok = true, reason = "" }
+			else
+				local over = gap - limit
+				if over < bestOvershoot then
+					bestOvershoot = over
+					reason = `vão de {fmt(gap)} entre {a.label} e {b.label} (máx {fmt(limit)})`
+				end
+			end
+		end
+	end
+	return { ok = false, reason = reason }
+end
+
+local function hasTag(inst: any, tag: string): boolean
+	return inst:HasTag(tag)
+end
+
+local function labelOf(part: any, map: any): string
+	local parent = part.Parent
+	if parent and parent ~= map and parent:IsA("Model") and hasTag(parent, "Obstacle") then
+		return `{parent.Name}.{part.Name}`
+	end
+	return part.Name
+end
+
+-- Quanto da largura do passo é pista de verdade (união dos intervalos X) e a extensão total.
+local function widthOf(pieces: { Piece }): (number, number)
+	local intervals = {}
+	local lo, hi = math.huge, -math.huge
+	for _, piece in pieces do
+		table.insert(intervals, { piece.rect.minX, piece.rect.maxX })
+		lo, hi = math.min(lo, piece.rect.minX), math.max(hi, piece.rect.maxX)
+	end
+	table.sort(intervals, function(a, b)
+		return a[1] < b[1]
+	end)
+	local covered, curLo, curHi = 0, nil, nil
+	for _, iv in intervals do
+		if curHi == nil or iv[1] > curHi then
+			if curHi ~= nil then
+				covered += curHi - curLo
+			end
+			curLo, curHi = iv[1], iv[2]
+		else
+			curHi = math.max(curHi, iv[2])
+		end
+	end
+	if curHi ~= nil then
+		covered += curHi - curLo
+	end
+	return covered, hi - lo
+end
+
+-- Caixa que uma peça sólida ocupa ao longo do ciclo do obstáculo (balanço, curso, queda).
+local function solidReach(part: any, root: any?): Rect
+	local rect = aabbOf(part)
+	local sweep = part:GetAttribute("RouteSweep")
+	if typeof(sweep) == "Vector3" then
+		rect = union(rect, shifted(rect, sweep.X, sweep.Y, sweep.Z))
+	end
+	if root and root:IsA("Model") then
+		local kind = root:GetAttribute("Type")
+		if kind == "Sweeper" and part.Name == "Arm" then
+			local hub = root:FindFirstChild("Hub")
+			if hub and hub:IsA("BasePart") then
+				local c, r = hub.CFrame.Position, part.Size.X / 2
+				rect.minX, rect.maxX = c.X - r, c.X + r
+				rect.minZ, rect.maxZ = c.Z - r, c.Z + r
+			end
+		elseif kind == "Press" and part.Name == "Head" then
+			local drop = root:GetAttribute("Drop")
+			if type(drop) == "number" then
+				rect = union(rect, shifted(rect, 0, -drop, 0))
+			end
+		elseif kind == "PushWall" then
+			local offset = root:GetAttribute("Offset")
+			if typeof(offset) == "Vector3" then
+				rect = union(rect, shifted(rect, offset.X, offset.Y, offset.Z))
+			end
+		elseif kind == "Pendulum" then
+			local pivot = root:FindFirstChild("Pivot")
+			if pivot and pivot:IsA("BasePart") then
+				-- balança em YZ em torno do Pivot: cabe num quadrado do tamanho do alcance
+				local p = pivot.CFrame.Position
+				local reach = math.max(
+					math.abs(rect.minY - p.Y), math.abs(rect.maxY - p.Y),
+					math.abs(rect.minZ - p.Z), math.abs(rect.maxZ - p.Z)
+				)
+				rect.minY, rect.maxY = p.Y - reach, p.Y + reach
+				rect.minZ, rect.maxZ = p.Z - reach, p.Z + reach
+			end
+		end
+	end
+	return rect
+end
+
+local function check(map: any): { string }
+	local problems: { string } = {}
+	local function fail(message: string)
+		table.insert(problems, message)
+	end
+
+	local gravityAttr = map:GetAttribute("Gravity")
+	local gravity: number = if type(gravityAttr) == "number" then gravityAttr else jump.GRAVITY
+
+	-- 1. Agrupa as peças de rota por passo.
+	local pieces: { Piece } = {}
+	local byStep: { [number]: { Piece } } = {}
+	local maxStep = -1
+	for _, inst in map:GetDescendants() do
+		if not inst:IsA("BasePart") then
+			continue
+		end
+		local step = inst:GetAttribute("RouteStep")
+		if step == nil then
+			continue
+		end
+		if type(step) ~= "number" or step % 1 ~= 0 or step < 0 then
+			fail(`RouteStep de {inst.Name} deve ser inteiro >= 0`)
+			continue
+		end
+		local sweep = inst:GetAttribute("RouteSweep")
+		local launch = inst:GetAttribute("RouteLaunch")
+		local piece: Piece = {
+			part = inst,
+			label = labelOf(inst, map),
+			step = step,
+			rect = aabbOf(inst),
+			sweep = if typeof(sweep) == "Vector3" then sweep else nil,
+			launch = if type(launch) == "number" then launch else nil,
+			climbs = inst:GetAttribute("RouteRamp") == true or inst:GetAttribute("RouteVolume") == true,
+		}
+		table.insert(pieces, piece)
+		byStep[step] = byStep[step] or {}
+		table.insert(byStep[step], piece)
+		maxStep = math.max(maxStep, step)
+	end
+	if #pieces == 0 then
+		fail("nenhuma peça tem RouteStep: o mapa não tem rota")
+		return problems
+	end
+
+	for n = 0, maxStep do
+		if not byStep[n] then
+			fail(`buraco na numeração dos passos: falta o passo {n} (0..{maxStep})`)
+		end
+	end
+	if byStep[0] then
+		if #byStep[0] ~= 1 or not hasTag(byStep[0][1].part, "StartPad") then
+			fail("o passo 0 deve conter só o StartPad")
+		end
+	end
+	if byStep[maxStep] then
+		if #byStep[maxStep] ~= 1 or not hasTag(byStep[maxStep][1].part, "Finish") then
+			fail(`o último passo ({maxStep}) deve conter só o Finish`)
+		end
+	end
+
+	local checkpoints: { any } = {}
+	for _, inst in map:GetDescendants() do
+		if inst:IsA("BasePart") and hasTag(inst, "Checkpoint") then
+			table.insert(checkpoints, inst)
+		end
+	end
+	table.sort(checkpoints, function(a, b)
+		return (a:GetAttribute("Index") or 0) < (b:GetAttribute("Index") or 0)
+	end)
+	local previous: any = nil
+	for _, cp in checkpoints do
+		local step = cp:GetAttribute("RouteStep")
+		if type(step) ~= "number" then
+			fail(`{cp.Name} não tem RouteStep`)
+		else
+			if previous and step <= previous.step then
+				fail(`{cp.Name} (passo {step}) deveria vir depois de {previous.name} (passo {previous.step})`)
+			end
+			previous = { name = cp.Name, step = step }
+		end
+	end
+
+	-- 2 a 4. Cada passo k se liga ao k+1, sem peça inútil e sem beco.
+	for k = 0, maxStep - 1 do
+		local from, to = byStep[k], byStep[k + 1]
+		if not from or not to then
+			continue
+		end
+		for _, b in to do
+			local reached = false
+			local lastReason = ""
+			for _, a in from do
+				local verdict = canReach(a, b, gravity)
+				if verdict.ok then
+					reached = true
+					break
+				end
+				lastReason = verdict.reason
+			end
+			if not reached then
+				fail(`{b.label} (passo {k + 1}) é inalcançável: {lastReason}`)
+			end
+		end
+		for _, a in from do
+			local exits = false
+			local lastReason = ""
+			for _, b in to do
+				local verdict = canReach(a, b, gravity)
+				if verdict.ok then
+					exits = true
+					break
+				end
+				lastReason = verdict.reason
+			end
+			if not exits then
+				fail(`beco sem saída em {a.label} (passo {k}): {lastReason}`)
+			end
+		end
+	end
+
+	-- 5. Largura para 50 jogadores.
+	for n = 0, maxStep do
+		local group = byStep[n]
+		if not group then
+			continue
+		end
+		local covered, extent = widthOf(group)
+		if not (covered >= MIN_PASS_WIDTH - 1e-9 or (#group >= 3 and extent >= MIN_PASS_WIDTH - 1e-9)) then
+			fail(`passo {n} estreito demais para 50 jogadores: {fmt(covered)} de pista em {#group} peça(s), o mínimo é {MIN_PASS_WIDTH}`)
+		end
+	end
+	local safeParts: { any } = {}
+	for _, piece in pieces do
+		if hasTag(piece.part, "Checkpoint") or hasTag(piece.part, "Finish") then
+			table.insert(safeParts, piece)
+			local width, depth = piece.rect.maxX - piece.rect.minX, piece.rect.maxZ - piece.rect.minZ
+			if width < MIN_SAFE_WIDTH - 1e-9 or depth < MIN_SAFE_DEPTH - 1e-9 then
+				fail(`{piece.label} tem {fmt(width)} x {fmt(depth)}, o mínimo é {MIN_SAFE_WIDTH} x {MIN_SAFE_DEPTH} para reaparecer com colisão`)
+			end
+		end
+	end
+
+	-- 6. Distância da água/vazio.
+	local pad = map.PrimaryPart
+	local killY = map:GetAttribute("KillY")
+	local lowestTop = math.huge
+	for _, piece in pieces do
+		for _, r in positions(piece) do
+			lowestTop = math.min(lowestTop, r.maxY, entryY(piece, r))
+		end
+	end
+	if type(killY) == "number" and pad then
+		local absolute = pad.CFrame.Position.Y + killY
+		if lowestTop - absolute < KILL_CLEARANCE - 1e-9 then
+			fail(`o topo de rota mais baixo ({fmt(lowestTop)}) fica a {fmt(lowestTop - absolute)} do KillY ({fmt(absolute)}), o mínimo é {KILL_CLEARANCE}`)
+		end
+	end
+	for _, inst in map:GetDescendants() do
+		if inst:IsA("BasePart") and hasTag(inst, "Kill") then
+			local top = aabbOf(inst).maxY
+			if top >= lowestTop - 1e-9 then
+				fail(`o plano Kill {inst.Name} (topo {fmt(top)}) não fica abaixo de todo topo de rota ({fmt(lowestTop)})`)
+			end
+		end
+	end
+
+	-- 7. Área de detecção de Checkpoint e Finish livre de peças sólidas.
+	local solids: { { part: any, rect: Rect } } = {}
+	for _, inst in map:GetDescendants() do
+		if inst:IsA("BasePart") and inst.CanCollide then
+			local root = inst.Parent
+			if root and not (root:IsA("Model") and hasTag(root, "Obstacle")) then
+				root = nil
+			end
+			table.insert(solids, { part = inst, rect = solidReach(inst, root) })
+		end
+	end
+	for _, safe in safeParts do
+		local box = {
+			minX = safe.rect.minX, maxX = safe.rect.maxX,
+			minZ = safe.rect.minZ, maxZ = safe.rect.maxZ,
+			minY = safe.rect.maxY, maxY = safe.rect.maxY + DETECT_HEIGHT,
+		}
+		for _, solid in solids do
+			if solid.part ~= safe.part and overlaps(solid.rect, box) then
+				fail(
+					`{labelOf(solid.part, map)} (de {fmt(solid.rect.minY)} a {fmt(solid.rect.maxY)}) invade os {DETECT_HEIGHT} studs acima de {safe.label}`
+				)
+			end
+		end
+	end
+
+	return problems
+end
+
+return check

@@ -14,7 +14,7 @@ function Scoring.pointsForPlace(place: number, byPlace: { number }, anyFinish: n
 end
 
 -- Pontos ↓, vitórias ↓, nome ↑ (sem diferenciar maiúsculas). Devolve uma lista nova; não altera a original.
-function Scoring.sortBoard<T>(rows: { T & BoardRow }): { T & BoardRow }
+function Scoring.sortBoard(rows: { BoardRow }): { BoardRow }
 	local sorted = table.clone(rows)
 	table.sort(sorted, function(a, b)
 		if a.points ~= b.points then
