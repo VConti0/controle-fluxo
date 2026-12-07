@@ -17,6 +17,7 @@ local Scoring = require(Shared.Logic.Scoring)
 local StartGrid = require(Shared.Logic.StartGrid)
 local Entries = require(Shared.Logic.Entries)
 local Respawn = require(Shared.Respawn)
+local StarterPlayer = game:GetService("StarterPlayer")
 
 local Settings = require(script.Parent.Settings)
 local VariantSelector = require(script.Parent.VariantSelector)
@@ -37,6 +38,7 @@ local MODE = "Gincana"
 local RETRY_DELAY_SECONDS = 5
 local SLOT_MARGIN = 2
 local POLL_SECONDS = 0.1
+local NO_MAP_WARN_SECONDS = 60
 
 type RoundSession = {
 	roundId: number,
@@ -54,6 +56,7 @@ type RoundSession = {
 }
 
 local session: RoundSession? = nil
+local lastMapName: string? = nil -- último mapa que carregou com sucesso (a votação o evita)
 local phase: string = P.Waiting
 local roundCounter = 0
 local started = false
@@ -66,6 +69,23 @@ end
 
 local function rng(min: number, max: number): number
 	return math.random(min, max)
+end
+
+-- Módulos das Etapas 2 e 3 são opcionais: carregam e rodam em pcall, e qualquer falha volta ao comportamento
+-- da Etapa 1 (docs/equipe2-etapas2-3.md, seção 0).
+local function optional(label: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if not ok then
+		warn(`[Gincana] {label} falhou: {err}`)
+	end
+end
+
+local function mapVote(): any
+	return require(script.Parent.MapVote)
+end
+
+local function mapCatalog(): any
+	return require(script.Parent.MapCatalog)
 end
 
 -- Estado replicado ---------------------------------------------------------------------------------
@@ -98,6 +118,13 @@ local function publishVariant(variant: Variants.Variant)
 	setRound(R.VariantName, variant.displayName)
 	setRound(R.PlayersCollide, variant.playersCollide)
 	setRound(R.DuosAllowed, variant.duosAllowed)
+end
+
+local function getRound(name: string): any
+	if stateFolder then
+		return stateFolder:GetAttribute(name)
+	end
+	return nil
 end
 
 local function clearRoundState()
@@ -144,7 +171,27 @@ local function rootOf(player: Player): BasePart?
 	return nil
 end
 
-local function placeCharacter(player: Player, target: CFrame, anchored: boolean)
+-- Como o corredor fica parado na contagem (Config.START_FREEZE): "Anchor" prende a raiz; "WalkSpeed" (plano B)
+-- zera WalkSpeed e JumpHeight e devolve os valores de StarterPlayer ao soltar.
+local function setFrozen(player: Player, frozen: boolean)
+	local root = rootOf(player)
+	if not root then
+		return
+	end
+	if Settings.START_FREEZE == "WalkSpeed" then
+		root.Anchored = false
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.WalkSpeed = if frozen then 0 else StarterPlayer.CharacterWalkSpeed
+			humanoid.JumpHeight = if frozen then 0 else StarterPlayer.CharacterJumpHeight
+		end
+	else
+		root.Anchored = frozen
+	end
+end
+
+local function placeCharacter(player: Player, target: CFrame, frozen: boolean)
 	local character = player.Character
 	local root = rootOf(player)
 	if not character or not root then
@@ -156,7 +203,7 @@ local function placeCharacter(player: Player, target: CFrame, anchored: boolean)
 	end
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.AssemblyAngularVelocity = Vector3.zero
-	root.Anchored = anchored
+	setFrozen(player, frozen)
 	character:PivotTo(target)
 end
 
@@ -285,10 +332,7 @@ local function release(s: RoundSession, info: MapLoader.MapInfo)
 		gate.Transparency = 1
 	end
 	for _, player in s.racers do
-		local root = rootOf(player)
-		if root then
-			root.Anchored = false
-		end
+		setFrozen(player, false)
 	end
 end
 
@@ -317,6 +361,7 @@ local function buildPayload(
 			time = row.time,
 			checkpoint = row.checkpoint,
 			points = points,
+			memberTimes = row.memberTimes,
 		})
 	end
 	local payload: State.ResultsPayload = {
@@ -337,9 +382,9 @@ local function runResults(s: RoundSession, info: MapLoader.MapInfo, race: Race.R
 	for _, award in awards do
 		Scoreboard.award(award.player, award.points, award.win)
 	end
-	setPhase(P.Results, endedAt + Settings.RESULTS_SECONDS)
-	Remotes.get(State.Remote.RaceResults):FireAllClients(payload)
 
+	-- O registro e os ganchos (recordes salvos) vêm antes de a fase mudar e de o resultado seguir para a
+	-- tela: assim NewRecord e PersonalBest já estão gravados quando o resultado chega.
 	local record = Race.toRecord(race, {
 		mode = MODE,
 		variantId = s.variant.id,
@@ -353,6 +398,8 @@ local function runResults(s: RoundSession, info: MapLoader.MapInfo, race: Race.R
 			warn("[Gincana] erro em onRoundFinished: " .. tostring(err))
 		end
 	end
+	setPhase(P.Results, endedAt + Settings.RESULTS_SECONDS)
+	Remotes.get(State.Remote.RaceResults):FireAllClients(payload)
 	waitUntil(endedAt + Settings.RESULTS_SECONDS)
 end
 
@@ -425,9 +472,20 @@ local function playRound(s: RoundSession)
 		return
 	end
 
-	-- Loading: mapa, inscrições, colisão e confirmação dos clientes.
-	local info = MapLoader.load(s.mapName)
+	-- Loading: mapa, inscrições, colisão e confirmação dos clientes. Antes, a gravidade volta ao padrão e
+	-- qualquer resto de mapa em Workspace.Arena é apagado.
+	optional("varredura da Arena", MapLoader.sweepArena)
+	local loaded, loadResult = pcall(MapLoader.load, s.mapName)
+	if not loaded then
+		-- Mapa quebrado: sai do catálogo e a próxima rodada vota sem ele.
+		optional("catálogo de mapas", function()
+			mapCatalog().markBad(s.mapName, tostring(loadResult))
+		end)
+		error(loadResult, 0)
+	end
+	local info = loadResult :: MapLoader.MapInfo
 	s.info = info
+	lastMapName = s.mapName
 	setRound(R.RoundId, s.roundId)
 	setRound(R.MapName, s.mapName)
 	setRound(R.MapDisplayName, info.displayName)
@@ -438,13 +496,18 @@ local function playRound(s: RoundSession)
 	setRound(R.FinishedCount, 0)
 	setRound(R.Racers, #s.racers)
 
-	-- Inscrições: dupla só se a variação permite e os dois estão na foto (Entries.build decide).
+	-- Inscrições: dupla só se a variação permite e os dois estão na foto (Entries.build decide). As duplas
+	-- formadas no lobby vêm de Duos.snapshot; se ele falhar, todos correm solo.
 	local ids: { number } = {}
 	local pairsMap: { [number]: number } = {}
+	local duoSnapshot: { [number]: number } = {}
+	optional("duplas", function()
+		duoSnapshot = require(script.Parent.Parent.Players.Duos).snapshot()
+	end)
 	for _, player in s.racers do
 		table.insert(ids, player.UserId)
-		local partner = player:GetAttribute(A.PartnerUserId)
-		if type(partner) == "number" and partner ~= 0 then
+		local partner = duoSnapshot[player.UserId]
+		if partner ~= nil then
 			pairsMap[player.UserId] = partner
 		end
 	end
@@ -467,6 +530,10 @@ local function playRound(s: RoundSession)
 	end
 	Collision.apply(s.racers, s.variant.playersCollide)
 	setPhase(P.Loading, loadingEndsAt)
+	-- A decisão já foi tomada: as opções e os votos saem do RoundState.
+	optional("votação (limpar)", function()
+		mapVote().cancel()
+	end)
 
 	waitUntil(loadingEndsAt, function()
 		for _, player in s.racers do
@@ -527,6 +594,9 @@ local function cleanup(s: RoundSession)
 		end
 	end
 	clearRoundState()
+	optional("votação (limpar)", function()
+		mapVote().cancel()
+	end)
 	if session == s then
 		session = nil
 	end
@@ -557,6 +627,28 @@ local function runRound(variant: Variants.Variant, mapName: string)
 	end
 end
 
+-- Sem nenhum mapa válido não há o que jogar: fica em Waiting e avisa a cada 60 s (sem laço de erro).
+local function waitForPlayableMap()
+	local lastWarn = -math.huge
+	while true do
+		local ok, count = pcall(function(): number
+			return #mapCatalog().list()
+		end)
+		if not ok or count > 0 then
+			return -- catálogo com defeito: segue o caminho da Etapa 1 (MapSelector lê a pasta direto)
+		end
+		setPhase(P.Waiting, 0)
+		if os.clock() - lastWarn >= NO_MAP_WARN_SECONDS then
+			lastWarn = os.clock()
+			warn("[Gincana] nenhum mapa válido em ServerStorage.Maps; aguardando")
+		end
+		task.wait(NO_MAP_WARN_SECONDS)
+		optional("catálogo de mapas", function()
+			mapCatalog().scan() -- mapas podem ter sido acrescentados no Studio
+		end)
+	end
+end
+
 local function runCycle()
 	if Queue.count() < Settings.MIN_PLAYERS then
 		setPhase(P.Waiting, 0)
@@ -564,23 +656,50 @@ local function runCycle()
 			task.wait(POLL_SECONDS)
 		end
 	end
+	waitForPlayableMap()
 
-	-- Intermission: variação e mapa são decididos aqui e ficam congelados até a limpeza.
-	local variantId = VariantSelector.chooseVariant()
-	if Variants.all[variantId] == nil then
-		warn(`[Gincana] variação "{variantId}" desconhecida; usando a padrão`)
+	-- Intermission: a votação sorteia as opções; no fim do intervalo, variação e mapa são decididos e ficam
+	-- congelados até a limpeza.
+	setRound(R.VoteOptionCount, 0)
+	optional("votação (abrir)", function()
+		mapVote().open(lastMapName)
+	end)
+	local voting = getRound(R.VoteOptionCount) ~= 0
+	local variantId: string? = nil
+	if voting then
+		-- A variação é a da opção vencedora: até o fim do intervalo não há uma só, e a da rodada anterior
+		-- não pode ficar à vista.
+		setRound(R.VariantId, "")
+		setRound(R.VariantName, "")
+	else
+		-- Sem votação (FIXED_MAP, sem mapas de Order >= 1 ou falha): como na Etapa 1, a variação já vale agora.
+		local early = VariantSelector.chooseVariant()
+		variantId = early
+		publishVariant(Variants.get(early))
 	end
-	local variant = Variants.get(variantId)
-	local mapName = MapSelector.chooseMap()
-	publishVariant(variant)
 	local endsAt = now() + Settings.INTERMISSION_SECONDS
 	setPhase(P.Intermission, endsAt)
 	local completed = waitUntil(endsAt, function()
 		return Queue.count() < Settings.MIN_PLAYERS
 	end)
 	if not completed then
-		return -- a fila esvaziou: o próximo ciclo cai em Waiting
+		-- a fila esvaziou: o próximo ciclo cai em Waiting
+		optional("votação (cancelar)", function()
+			mapVote().cancel()
+		end)
+		return
 	end
+
+	optional("votação (apurar)", function()
+		mapVote().close()
+	end)
+	local chosenVariant = variantId or VariantSelector.chooseVariant()
+	if Variants.all[chosenVariant] == nil then
+		warn(`[Gincana] variação "{chosenVariant}" desconhecida; usando a padrão`)
+	end
+	local variant = Variants.get(chosenVariant)
+	local mapName = MapSelector.chooseMap()
+	publishVariant(variant)
 
 	runRound(variant, mapName)
 end
@@ -591,6 +710,11 @@ local function mainLoop()
 		if not ok then
 			warn("[Gincana] erro na rodada: " .. tostring(err))
 			setPhase(P.Waiting, 0)
+			-- Rede de segurança: sem votação aberta, sem resto de mapa e com a gravidade padrão.
+			optional("votação (cancelar)", function()
+				mapVote().cancel()
+			end)
+			optional("varredura da Arena", MapLoader.sweepArena)
 			task.wait(RETRY_DELAY_SECONDS)
 		end
 	end
@@ -639,7 +763,11 @@ function RoundService.start()
 	setRound(R.VariantName, "")
 	setRound(R.PlayersCollide, false)
 	setRound(R.DuosAllowed, false)
+	setRound(R.VoteOptionCount, 0)
 	clearRoundState()
+	optional("catálogo de mapas", function()
+		mapCatalog().scan()
+	end)
 
 	Players.PlayerAdded:Connect(initPlayer)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)

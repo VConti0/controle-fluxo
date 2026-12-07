@@ -5,7 +5,7 @@ local Harness = require("../lib/Harness")
 local Pier = require("../lib/Pier")
 
 return function()
-	local h = Harness.new("8 · bordas")
+	local h = Harness.new("8 · bordas", { config = Harness.PIER })
 	local w = h.world
 	local ok, err = pcall(function()
 		w:startServer()

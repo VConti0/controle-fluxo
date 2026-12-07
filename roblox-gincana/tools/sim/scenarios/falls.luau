@@ -15,7 +15,7 @@ local function countRemote(w, name: string, since: number): number
 end
 
 return function()
-	local h = Harness.new("2 · solo, quedas")
+	local h = Harness.new("2 · solo, quedas", { config = Harness.PIER })
 	local w = h.world
 	local ok, err = pcall(function()
 		w:startServer()

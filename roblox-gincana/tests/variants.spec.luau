@@ -44,4 +44,11 @@ tests["toda variação aponta para regras que existem"] = function()
 	end
 end
 
+tests["Empurra: colisão ligada e duplas permitidas; Clássica também permite duplas"] = function()
+	assert(Variants.all.Empurra.playersCollide == true)
+	assert(Variants.all.Empurra.duosAllowed == true)
+	assert(Variants.all.Classica.duosAllowed == true and Variants.all.Classica.playersCollide == false)
+	assert(Variants.get("Empurra").id == "Empurra" and Variants.get("Empurra").displayName == "Empurra")
+end
+
 return tests

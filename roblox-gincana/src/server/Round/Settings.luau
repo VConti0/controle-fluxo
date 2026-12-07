@@ -27,6 +27,16 @@ local Settings = table.freeze({
 	DEFAULT_VARIANT = Config.DEFAULT_VARIANT or "Classica",
 	FIXED_MAP = Config.FIXED_MAP or "",
 	DUO_INVITE_SECONDS = Config.DUO_INVITE_SECONDS or 30,
+	DUO_INVITE_COOLDOWN = Config.DUO_INVITE_COOLDOWN or 2,
+	VOTE_OPTIONS = Config.VOTE_OPTIONS or 3,
+	VARIANT_WEIGHTS = Config.VARIANT_WEIGHTS or table.freeze({ Classica = 2, Empurra = 1 }),
+	DATA_STORE_NAME = Config.DATA_STORE_NAME or "Gincana",
+	DATA_SAVE_INTERVAL = Config.DATA_SAVE_INTERVAL or 60,
+	DATA_LOAD_RETRIES = Config.DATA_LOAD_RETRIES or 3,
+	DATA_MIN_RECORD_SECONDS = Config.DATA_MIN_RECORD_SECONDS or 5,
+	MAP_TIME_LIMIT_MIN = Config.MAP_TIME_LIMIT_MIN or 30,
+	MAP_TIME_LIMIT_MAX = Config.MAP_TIME_LIMIT_MAX or 900,
+	START_FREEZE = Config.START_FREEZE or "Anchor",
 }) :: {
 	MAX_PLAYERS: number,
 	FINISH_GRACE_SECONDS: number,
@@ -48,6 +58,16 @@ local Settings = table.freeze({
 	DEFAULT_VARIANT: string,
 	FIXED_MAP: string,
 	DUO_INVITE_SECONDS: number,
+	DUO_INVITE_COOLDOWN: number,
+	VOTE_OPTIONS: number,
+	VARIANT_WEIGHTS: { [string]: number },
+	DATA_STORE_NAME: string,
+	DATA_SAVE_INTERVAL: number,
+	DATA_LOAD_RETRIES: number,
+	DATA_MIN_RECORD_SECONDS: number,
+	MAP_TIME_LIMIT_MIN: number,
+	MAP_TIME_LIMIT_MAX: number,
+	START_FREEZE: string, -- "Anchor" ou "WalkSpeed"
 }
 
 return Settings

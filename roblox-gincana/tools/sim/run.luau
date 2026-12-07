@@ -15,6 +15,11 @@ local SCENARIOS = {
 	{ name = "obstaculos", run = require("./scenarios/obstacles") },
 	{ name = "multidao", run = require("./scenarios/crowd") },
 	{ name = "bordas", run = require("./scenarios/edges") },
+	{ name = "votacao", run = require("./scenarios/vote") },
+	{ name = "duplas", run = require("./scenarios/duos") },
+	{ name = "empurra", run = require("./scenarios/empurra") },
+	{ name = "dados", run = require("./scenarios/data") },
+	{ name = "mapas", run = require("./scenarios/maps") },
 }
 
 if not fs.isFile("build/gincana.rbxlx") then

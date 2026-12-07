@@ -26,6 +26,15 @@ return {
 	DataModel = {
 		BindToClose = "method",
 	},
+	-- DataStore em memória (ver World:_dataStoreGet/_dataStoreUpdate): serializa como o real, sem limites de taxa.
+	DataStoreService = {
+		GetDataStore = "method",
+		GetRequestBudgetForRequestType = "method",
+	},
+	GlobalDataStore = {
+		GetAsync = "method",
+		UpdateAsync = "method",
+	},
 	PVInstance = {
 		PivotTo = "method",
 		GetPivot = "method",
@@ -69,6 +78,7 @@ return {
 	Workspace = {
 		GetServerTimeNow = "method",
 		Raycast = "method",
+		GetPartBoundsInRadius = "method",
 	},
 	RunService = {
 		IsServer = "method",

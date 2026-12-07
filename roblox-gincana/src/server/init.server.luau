@@ -15,5 +15,24 @@ require(script.Players.Collision).init()
 require(script.Players.Queue).init()
 require(script.Players.Scoreboard).init()
 require(ReplicatedStorage.Shared.Respawn).initServer()
+-- Sistemas opcionais (Etapas 2 e 3): se um deles falhar ao ligar, o jogo segue sem ele.
+local function optional(label: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if not ok then
+		warn(`[Gincana] {label} desligado: {err}`)
+	end
+end
+local RoundService = require(script.Round.RoundService)
+optional("Duplas", function()
+	require(script.Players.Duos).init()
+end)
+optional("Votação", function()
+	require(script.Round.MapVote).init()
+end)
+optional("Dados salvos", function()
+	local PlayerData = require(script.Data.PlayerData)
+	PlayerData.init()
+	RoundService.onRoundFinished(PlayerData.onRoundRecord)
+end)
 -- Não bloqueia: a rodada roda em sua própria tarefa.
-require(script.Round.RoundService).start()
+RoundService.start()

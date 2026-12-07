@@ -8,6 +8,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MapContract = require(Shared.MapContract)
 local State = require(Shared.Net.State)
+local MapCheck = require(Shared.Logic.MapCheck)
 local Settings = require(script.Parent.Settings)
 
 export type Vec3 = { x: number, y: number, z: number }
@@ -170,7 +171,12 @@ local function readMap(name: string, model: Model): MapInfo
 		end
 	end
 
-	local timeLimit = model:GetAttribute(MapContract.MapAttributes.TimeLimit)
+	local rawTimeLimit = model:GetAttribute(MapContract.MapAttributes.TimeLimit)
+	local timeLimit =
+		MapCheck.timeLimit(rawTimeLimit, Settings.MAP_TIME_LIMIT_MIN, Settings.MAP_TIME_LIMIT_MAX, DEFAULT_TIME_LIMIT)
+	if timeLimit ~= rawTimeLimit then
+		warn(`[Gincana] mapa {name}: TimeLimit {tostring(rawTimeLimit)} fora de {Settings.MAP_TIME_LIMIT_MIN}..{Settings.MAP_TIME_LIMIT_MAX}; usando {timeLimit}`)
+	end
 	local killY = model:GetAttribute(MapContract.MapAttributes.KillY)
 	local displayName = model:GetAttribute(MapContract.MapAttributes.DisplayName)
 
@@ -178,7 +184,7 @@ local function readMap(name: string, model: Model): MapInfo
 		name = name,
 		displayName = if type(displayName) == "string" then displayName else name,
 		model = model,
-		timeLimit = if type(timeLimit) == "number" then timeLimit else DEFAULT_TIME_LIMIT,
+		timeLimit = timeLimit,
 		killY = if type(killY) == "number" then killY else DEFAULT_KILL_Y,
 		startPad = startPad,
 		finish = finishInstance,
@@ -221,6 +227,22 @@ function MapLoader.unload(info: MapInfo)
 	callObstacles("stop", info.model)
 	info.model:Destroy()
 	workspace.Gravity = DEFAULT_GRAVITY
+end
+
+-- Rede de segurança: devolve a gravidade padrão e apaga o que sobrou em Workspace.Arena (um mapa de
+-- rodada que deu erro no meio), chamando Obstacles.stop em cada modelo antes.
+function MapLoader.sweepArena()
+	workspace.Gravity = DEFAULT_GRAVITY
+	local arena = workspace:FindFirstChild(State.ARENA_FOLDER)
+	if not arena then
+		return
+	end
+	for _, child in arena:GetChildren() do
+		if child:IsA("Model") then
+			callObstacles("stop", child)
+		end
+	end
+	arena:ClearAllChildren()
 end
 
 return MapLoader

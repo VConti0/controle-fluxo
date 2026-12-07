@@ -127,6 +127,8 @@ function World.new(options: { [string]: any }?)
 	self.compiled = {}
 	self.humanoidStates = {}
 	self.workarounds = {}
+	self.dataStoreFailures = 0
+	self.dataStoreBudget = 100
 
 	self.sched = Scheduler.new(function(side, message, traceback)
 		self:_log(side, "error", message, traceback)
@@ -141,6 +143,19 @@ function World.new(options: { [string]: any }?)
 	self.gameRaw = roblox.deserializePlace(bytes)
 	for _, d in self.gameRaw:GetDescendants() do
 		self:_initDefaults(d)
+	end
+	if opts.config then
+		-- Troca valores de ReplicatedStorage.Shared.Config antes de o jogo compilá-lo: { CHAVE = "literal Luau" }.
+		local cfg = self.gameRaw:GetService("ReplicatedStorage").Shared.Config
+		local source = cfg.Source
+		for key, literal in opts.config do
+			local count
+			source, count = string.gsub(source, "(\n%s*" .. key .. " = )[^\n]*,\n", function(prefix)
+				return prefix .. literal .. ",\n"
+			end)
+			assert(count == 1, `config: {key} não encontrado em Config.luau`)
+		end
+		cfg.Source = source
 	end
 	self.workspaceRaw = self.gameRaw:GetService("Workspace")
 	self.playersRaw = self.gameRaw:GetService("Players")
@@ -1079,6 +1094,42 @@ function World:_impl()
 		table.insert(world.bindToClose, fn)
 	end)
 
+	-- DataStoreService: armazenamento em memória por nome; o conteúdo é copiado ao entrar e ao sair, como a
+	-- serialização do Roblox. Cada pedido espera um instante (yield), como o real. `world.dataStoreFailures` > 0
+	-- faz os próximos pedidos darem erro (para os cenários testarem a falha); `world.dataStoreBudget` é o
+	-- orçamento devolvido por GetRequestBudgetForRequestType.
+	method("DataStoreService", "GetDataStore", function(_raw, name, scope)
+		if type(name) ~= "string" or name == "" or #name > 50 then
+			error("GetDataStore: o nome precisa ser uma string de 1 a 50 caracteres", 3)
+		end
+		if scope ~= nil and type(scope) ~= "string" then
+			error("GetDataStore: o escopo precisa ser uma string", 3)
+		end
+		return world:_dataStore(name, scope or "global")
+	end)
+	method("DataStoreService", "GetRequestBudgetForRequestType", function(_raw, requestType)
+		if nativeTypeof(requestType) ~= "EnumItem" or requestType.EnumType ~= Enum.DataStoreRequestType then
+			error("GetRequestBudgetForRequestType espera Enum.DataStoreRequestType", 3)
+		end
+		return world.dataStoreBudget
+	end)
+	method("GlobalDataStore", "GetAsync", function(raw, key)
+		local box = world:_dataStoreRequest(raw, key, "GetAsync")
+		return world:_dataCopy(box.values[key], "GetAsync")
+	end)
+	method("GlobalDataStore", "UpdateAsync", function(raw, key, transform)
+		if type(transform) ~= "function" then
+			error("UpdateAsync: o segundo argumento precisa ser uma função", 3)
+		end
+		local box = world:_dataStoreRequest(raw, key, "UpdateAsync")
+		local result = transform(world:_dataCopy(box.values[key], "UpdateAsync"))
+		if result == nil then
+			return nil -- cancelado: nada é gravado
+		end
+		box.values[key] = world:_dataCopy(result, "UpdateAsync")
+		return world:_dataCopy(box.values[key], "UpdateAsync")
+	end)
+
 	-- PVInstance
 	method("PVInstance", "GetPivot", function(raw)
 		return world:pivotOf(raw)
@@ -1265,6 +1316,9 @@ function World:_impl()
 	end)
 	method("Workspace", "Raycast", function(_raw, origin, direction, params)
 		return world:raycast(origin, direction, params)
+	end)
+	method("Workspace", "GetPartBoundsInRadius", function(_raw, position, radius, params)
+		return world:partsInRadius(position, radius, params)
 	end)
 
 	-- RunService
@@ -1622,7 +1676,136 @@ function World:_onVelocitySet(raw, value)
 	table.insert(d.velocityLog, { t = self.sched.now, value = value })
 end
 
+-- DataStore em memória -----------------------------------------------------------------------------
+
+function World:_dataStore(name: string, scope: string)
+	self.dataStores = self.dataStores or {}
+	self.dataStoreOfRaw = self.dataStoreOfRaw or {}
+	local id = name .. "/" .. scope
+	local box = self.dataStores[id]
+	if not box then
+		local raw = roblox.Instance.new("DataStore")
+		self:_initDefaults(raw)
+		box = { raw = raw, values = {} }
+		self.dataStores[id] = box
+		self.dataStoreOfRaw[raw] = box
+	end
+	return self:wrap(box.raw)
+end
+
+-- Começo de todo pedido: confere a chave, espera um instante e aplica a falha pedida pelo cenário.
+function World:_dataStoreRequest(raw, key, what: string)
+	if type(key) ~= "string" or key == "" or #key > 50 then
+		error(`{what}: a chave precisa ser uma string de 1 a 50 caracteres`, 4)
+	end
+	self.dataStoreRequests = (self.dataStoreRequests or 0) + 1
+	self.sched:wait(0.05)
+	if self.dataStoreFailures > 0 then
+		self.dataStoreFailures -= 1
+		error(`503: DataStore request was throttled (simulado, {what})`, 4)
+	end
+	return self.dataStoreOfRaw[raw]
+end
+
+-- Cópia profunda com as regras do JSON do Roblox: texto, número finito, booleano; tabela só como lista
+-- pura (índices 1..n) ou dicionário puro (chaves texto).
+function World:_dataCopy(value, what: string)
+	local t = type(value)
+	if value == nil or t == "string" or t == "boolean" then
+		return value
+	elseif t == "number" then
+		if value ~= value or value == math.huge or value == -math.huge then
+			error(`{what}: número não finito não pode ser gravado`, 5)
+		end
+		return value
+	elseif t == "table" then
+		local isList, isDict = false, false
+		for k in value do
+			if type(k) == "number" then
+				isList = true
+			elseif type(k) == "string" then
+				isDict = true
+			else
+				error(`{what}: chave de tipo {type(k)} não pode ser gravada`, 5)
+			end
+		end
+		if isList and isDict then
+			error(`{what}: tabela com índices e chaves de texto não pode ser gravada`, 5)
+		end
+		local copy = {}
+		for k, v in value do
+			copy[k] = self:_dataCopy(v, what)
+		end
+		return copy
+	end
+	error(`{what}: valor do tipo {t} não pode ser gravado`, 5)
+end
+
 -- Raycast -------------------------------------------------------------------------------------------
+
+-- Peças dentro da esfera (centro, raio): caixa da peça (orientada) contra esfera, só peças com CanQuery,
+-- filtradas por OverlapParams como no Raycast.
+function World:partsInRadius(position, radius, params)
+	if nativeTypeof(position) ~= "Vector3" or type(radius) ~= "number" then
+		error("GetPartBoundsInRadius espera (Vector3, number, OverlapParams?)", 3)
+	end
+	local filterType = Enum.RaycastFilterType.Exclude
+	local list = {}
+	local maxParts = 0
+	if params ~= nil then
+		local p = self.overlapParams[params]
+		if not p then
+			error("GetPartBoundsInRadius: terceiro argumento precisa ser OverlapParams", 3)
+		end
+		filterType = p.FilterType
+		list = p.FilterDescendantsInstances
+		maxParts = p.MaxParts
+	end
+	local listed = {}
+	for _, inst in list do
+		local raw = self.rawOf[inst]
+		if raw then
+			listed[raw] = true
+			for _, d in raw:GetDescendants() do
+				listed[d] = true
+			end
+		end
+	end
+	local candidates = {}
+	if filterType == Enum.RaycastFilterType.Include then
+		for raw in listed do
+			if raw:IsA("BasePart") and raw:IsDescendantOf(self.workspaceRaw) then
+				table.insert(candidates, raw)
+			end
+		end
+	else
+		for _, d in self.workspaceRaw:GetDescendants() do
+			if d:IsA("BasePart") and not listed[d] then
+				table.insert(candidates, d)
+			end
+		end
+	end
+	table.sort(candidates, function(a, b)
+		return a:GetFullName() < b:GetFullName()
+	end)
+	local found = {}
+	for _, raw in candidates do
+		if raw.CanQuery then
+			local rel = raw.CFrame:PointToObjectSpace(position)
+			local half = raw.Size / 2
+			local dx = math.max(math.abs(rel.X) - half.X, 0)
+			local dy = math.max(math.abs(rel.Y) - half.Y, 0)
+			local dz = math.max(math.abs(rel.Z) - half.Z, 0)
+			if dx * dx + dy * dy + dz * dz <= radius * radius then
+				table.insert(found, self:wrap(raw))
+				if maxParts > 0 and #found >= maxParts then
+					break
+				end
+			end
+		end
+	end
+	return found
+end
 
 function World:raycast(origin, direction, params)
 	if nativeTypeof(origin) ~= "Vector3" or nativeTypeof(direction) ~= "Vector3" then
@@ -1731,6 +1914,7 @@ function World:_baseEnv(side)
 	local world = self
 	self.simTypes = self.simTypes or setmetatable({}, { __mode = "k" })
 	self.raycastParams = self.raycastParams or setmetatable({}, { __mode = "k" })
+	self.overlapParams = self.overlapParams or setmetatable({}, { __mode = "k" })
 	local env = {}
 	for _, name in STD_GLOBALS do
 		env[name] = (_G :: any)[name] or getfenv(0)[name]
@@ -1870,6 +2054,46 @@ function World:_baseEnv(side)
 			end
 			world.simTypes[proxy] = "RaycastParams"
 			world.raycastParams[proxy] = fields
+			return proxy
+		end,
+	})
+	env.OverlapParams = self:_strictTable("OverlapParams", {
+		new = function()
+			local fields = {
+				FilterType = Enum.RaycastFilterType.Exclude,
+				FilterDescendantsInstances = {},
+				MaxParts = 0,
+				CollisionGroup = "Default",
+				RespectCanCollide = false,
+				BruteForceAllSlow = false,
+			}
+			local proxy = newproxy(true)
+			local mt = getmetatable(proxy)
+			mt.__index = function(_, key)
+				local v = fields[key]
+				if v == nil then
+					error(`{tostring(key)} is not a valid member of OverlapParams`, 2)
+				end
+				return v
+			end
+			mt.__newindex = function(_, key, value)
+				if fields[key] == nil then
+					error(`{tostring(key)} is not a valid member of OverlapParams`, 2)
+				end
+				if key == "FilterDescendantsInstances" then
+					local copy = {}
+					for i, v in value do
+						if world.rawOf[v] == nil then
+							error("FilterDescendantsInstances aceita só Instances", 2)
+						end
+						copy[i] = v
+					end
+					value = copy
+				end
+				fields[key] = value
+			end
+			world.simTypes[proxy] = "OverlapParams"
+			world.overlapParams[proxy] = fields
 			return proxy
 		end,
 	})

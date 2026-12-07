@@ -7,7 +7,7 @@ local Pier = require("../lib/Pier")
 local NAMES = { "Ana", "Bia", "Caio", "Davi", "Eva", "Fabi", "Gil", "Hugo", "Iara", "Juca", "Kiko", "Lia" }
 
 return function()
-	local h = Harness.new("7 · doze corredores")
+	local h = Harness.new("7 · doze corredores", { config = Harness.PIER })
 	local w = h.world
 	local ok, err = pcall(function()
 		w:startServer()

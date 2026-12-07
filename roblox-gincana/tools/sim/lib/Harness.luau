@@ -10,6 +10,10 @@ local Vector3 = roblox.Vector3
 local Harness = {}
 Harness.__index = Harness
 
+-- Mapa fixo: desliga a votação do intervalo (Config.FIXED_MAP não vazio), como no modo de teste. Os cenários da
+-- Etapa 1 usam este para continuar jogando sempre no Píer, com a variação padrão.
+Harness.PIER = { FIXED_MAP = '"Pier"' }
+
 function Harness.new(name: string, options: { [string]: any }?)
 	local self = setmetatable({}, Harness)
 	self.name = name
@@ -19,7 +23,7 @@ function Harness.new(name: string, options: { [string]: any }?)
 	self.timeline = {}
 	self.failed = false
 	local opts = options or {}
-	local world = World.new({ seed = opts.seed or 7, echo = opts.echo })
+	local world = World.new({ seed = opts.seed or 7, echo = opts.echo, config = opts.config })
 	self.world = world
 	table.insert(world.attrHooks, function(raw, attr, value)
 		if attr == "Phase" and raw.Name == "RoundState" then
@@ -81,6 +85,36 @@ function Harness:joinQueue(player)
 	w:runUntil(function()
 		return w:attr(player, "Queued") == true
 	end, 2, "atributo Queued ligado")
+end
+
+-- Remotes e atributos ---------------------------------------------------------------------------
+
+-- O cliente do jogador dispara um remote (FireServer), como o botão da tela faria.
+function Harness:fire(player, remoteName: string, ...)
+	local w = self.world
+	local args = table.pack(...)
+	w:runAs(w:sideOf(player), function()
+		local remote = w.game:GetService("ReplicatedStorage"):FindFirstChild("Remotes"):FindFirstChild(remoteName)
+		remote:FireServer(table.unpack(args, 1, args.n))
+	end)
+	w:runFor(0.1)
+end
+
+-- Avisos de dupla (DuoUpdate) recebidos pelo jogador a partir do instante `since`, em ordem.
+function Harness:duoUpdates(player, since: number?): { any }
+	local name = self.world:unwrap(player).Name
+	local list = {}
+	for _, r in self.world.remoteLog do
+		if r.remote == "DuoUpdate" and r.player == name and r.t >= (since or 0) then
+			table.insert(list, r.args[1])
+		end
+	end
+	return list
+end
+
+-- Atributo de RoundState como texto/valor (nil se não existe).
+function Harness:roundAttr(name: string): any
+	return self.world:round(name)
 end
 
 -- Mapa e rota -----------------------------------------------------------------------------------

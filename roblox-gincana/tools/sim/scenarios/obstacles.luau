@@ -44,7 +44,7 @@ local function snapshot(root)
 end
 
 return function()
-	local h = Harness.new("6 · obstáculos")
+	local h = Harness.new("6 · obstáculos", { config = Harness.PIER })
 	local w = h.world
 	local ok, err = pcall(function()
 		w:startServer()

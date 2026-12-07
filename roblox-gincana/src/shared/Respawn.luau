@@ -20,6 +20,7 @@ local IS_SERVER = RunService:IsServer()
 local COOLDOWN = Config.FALL_COOLDOWN_SECONDS
 local FELL_MIN_INTERVAL = 0.5
 local MAX_REASON_LENGTH = 32
+local KILL_PROBE_RADIUS = 2.5
 
 local serverCallbacks: { (player: Player, reason: string) -> () } = {}
 local localCallbacks: { (reason: string) -> () } = {}
@@ -336,6 +337,50 @@ function Respawn.initClient()
 	player:GetAttributeChangedSignal(State.PlayerAttr.InRace):Connect(applyResetButton)
 	applyResetButton()
 
+	-- Reserva da queda na água: o Touched pode falhar com o personagem rápido ou de pé numa peça fina, então a
+	-- cada quadro de Racing uma consulta de esfera (raio KILL_PROBE_RADIUS) contra só as peças Kill do mapa.
+	-- A lista é refeita quando o mapa muda.
+	local killParams: OverlapParams? = nil
+	local killParamsFor: Instance? = nil
+	local killParamsBroken = false
+	local function killProbe(map: Model, character: Model, root: BasePart)
+		if killParamsBroken then
+			return
+		end
+		if killParamsFor ~= map then
+			killParamsFor = map
+			local list: { Instance } = {}
+			for _, instance in CollectionService:GetTagged(killTag) do
+				if instance:IsDescendantOf(map) then
+					table.insert(list, instance)
+				end
+			end
+			if #list == 0 then
+				killParams = nil
+			else
+				local params = OverlapParams.new()
+				params.FilterType = Enum.RaycastFilterType.Include
+				params.FilterDescendantsInstances = list
+				killParams = params
+			end
+		end
+		local params = killParams
+		if params == nil then
+			return
+		end
+		local ok, parts = pcall(function()
+			return workspace:GetPartBoundsInRadius(root.Position, KILL_PROBE_RADIUS, params)
+		end)
+		if not ok then
+			killParamsBroken = true -- um aviso só; o Touched continua valendo
+			warn("[Gincana] reserva de queda na água desligada: " .. tostring(parts))
+			return
+		end
+		if #parts > 0 then
+			Respawn.fall(character, "Kill")
+		end
+	end
+
 	-- KillY e aviso de mapa pronto, a cada quadro, só para quem corre.
 	local mapReadySentFor = -1
 	RunService.Heartbeat:Connect(function()
@@ -373,6 +418,9 @@ function Respawn.initClient()
 				if root.Position.Y < startPad.Position.Y + killY then
 					Respawn.fall(character, "KillY")
 				end
+			end
+			if character and root and root:IsA("BasePart") then
+				killProbe(map, character, root)
 			end
 		end
 	end)

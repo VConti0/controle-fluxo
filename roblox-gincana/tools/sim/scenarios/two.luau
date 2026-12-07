@@ -40,7 +40,7 @@ local function groupsOf(w, player): string
 end
 
 return function()
-	local h = Harness.new("4 · dois corredores e um de fora")
+	local h = Harness.new("4 · dois corredores e um de fora", { config = Harness.PIER })
 	local w = h.world
 	local ok, err = pcall(function()
 		w:startServer()

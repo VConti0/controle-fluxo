@@ -65,6 +65,7 @@ export type Row = {
 	checkpoint: number,
 	finished: boolean,
 	left: boolean, -- todos os membros saíram do servidor
+	memberTimes: { number }, -- mesma ordem de userIds; -1 = o membro não chegou
 }
 
 export type RecordEntry = {
@@ -74,6 +75,7 @@ export type RecordEntry = {
 	finished: boolean,
 	checkpoint: number,
 	left: boolean,
+	memberTimes: { number }, -- mesma ordem de userIds; -1 = o membro não chegou
 }
 
 export type RoundRecord = {
@@ -338,6 +340,14 @@ local function userIdsOf(entry: Entry): { number }
 	return ids
 end
 
+local function memberTimesOf(entry: Entry): { number }
+	local times: { number } = {}
+	for _, member in entry.members do
+		table.insert(times, if member.finished then member.finishTime else -1)
+	end
+	return times
+end
+
 -- Chegadas por tempo (empate exato -> ordem de detecção), depois as que não chegaram por checkpoint
 -- (e menor tempo nele). Inscrição que saiu inteira sem chegar só entra com includeGone, no fim.
 local function buildRows(race: Race, includeGone: boolean): { Row }
@@ -382,6 +392,7 @@ local function buildRows(race: Race, includeGone: boolean): { Row }
 			checkpoint = cp,
 			finished = true,
 			left = allLeft(entry),
+			memberTimes = memberTimesOf(entry),
 		})
 	end
 	local function addUnfinished(entry: Entry)
@@ -394,6 +405,7 @@ local function buildRows(race: Race, includeGone: boolean): { Row }
 			checkpoint = cp,
 			finished = false,
 			left = allLeft(entry),
+			memberTimes = memberTimesOf(entry),
 		})
 	end
 	for _, entry in pending do
@@ -443,6 +455,7 @@ function Race.toRecord(race: Race, info: RecordInfo): RoundRecord
 			finished = row.finished,
 			checkpoint = row.checkpoint,
 			left = row.left,
+			memberTimes = row.memberTimes,
 		})
 	end
 	return {

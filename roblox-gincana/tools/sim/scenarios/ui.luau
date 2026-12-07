@@ -12,7 +12,7 @@ local PARTS = {
 }
 
 return function()
-	local h = Harness.new("5 · interface por fase")
+	local h = Harness.new("5 · interface por fase", { config = Harness.PIER })
 	local w = h.world
 	local ok, err = pcall(function()
 		w:startServer()

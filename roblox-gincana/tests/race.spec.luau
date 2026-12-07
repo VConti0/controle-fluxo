@@ -204,6 +204,21 @@ tests["toRecord: participants, left e time = -1"] = function()
 	assert(byFirst[1].place == 1 and byFirst[1].time == 30 and byFirst[1].finished and not byFirst[1].left)
 	assert(byFirst[2].left and byFirst[2].time == -1 and byFirst[2].place == 0)
 	assert(not byFirst[3].left and byFirst[3].time == -1 and #byFirst[3].userIds == 2)
+	assert(#byFirst[1].memberTimes == 1 and byFirst[1].memberTimes[1] == 30)
+	assert(#byFirst[2].memberTimes == 1 and byFirst[2].memberTimes[1] == -1)
+	assert(#byFirst[3].memberTimes == 2 and byFirst[3].memberTimes[1] == -1 and byFirst[3].memberTimes[2] == -1)
+end
+
+tests["memberTimes: dupla na ordem de userIds, -1 para quem não chegou"] = function()
+	local race = newRace({ { userIds = { 5, 6 } } })
+	Race.cross(race, 6, 3, 1020)
+	local ranking = Race.ranking(race)
+	assert(#ranking[1].memberTimes == 2 and ranking[1].memberTimes[1] == -1 and ranking[1].memberTimes[2] == 20)
+	Race.cross(race, 5, 3, 1045)
+	local row = Race.ranking(race)[1]
+	assert(row.time == 45 and row.memberTimes[1] == 45 and row.memberTimes[2] == 20)
+	local record = Race.toRecord(race, { mode = "Gincana", variantId = "Classica", mapName = "T", roundId = 1, endedAt = 1100 })
+	assert(record.entries[1].memberTimes[1] == 45 and record.entries[1].memberTimes[2] == 20)
 end
 
 tests["counts"] = function()
