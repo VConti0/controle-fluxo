@@ -12,6 +12,17 @@ Pier.toCheckpoint3 = { { 8, 3.5, 195 }, { 8, 3.5, 229 }, { 5, 3.5, 250 }, { 5, 3
 Pier.toTrampoline = { { 5, 3.5, 283 }, { 5, 3.5, 313 }, { 5, 3.5, 343 }, { 0, 3.5, 360 }, { 0, 4.5, 366 } }
 Pier.toFinish = { { 0, 12.5, 378 }, { 0, 12.5, 404 } }
 
+-- Rota inteira, da largada à chegada.
+function Pier.fullRoute(): { { number } }
+	local out = {}
+	for _, part in { Pier.toCheckpoint1, Pier.toCheckpoint2, Pier.toCheckpoint3, Pier.toTrampoline, Pier.toFinish } do
+		for _, p in part do
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
 -- Peças do mapa já posicionado (Arena).
 Pier.water = "KillZones.Water1"
 

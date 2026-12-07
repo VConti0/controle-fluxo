@@ -116,6 +116,30 @@ function Harness:walkMap(player, points: { { number } }, speed: number?, timeout
 	return result :: string
 end
 
+-- Várias caminhadas ao mesmo tempo: { { player, points, speed } }. Devolve o resultado de cada uma.
+function Harness:walkTogether(list: { { any } }, timeout: number?): { string }
+	local w = self.world
+	local results = {}
+	for i, item in list do
+		local points = {}
+		for j, p in item[2] do
+			points[j] = self:mapPoint(p[1], p[2], p[3])
+		end
+		w:walk(item[1], points, item[3] or 16, function(r)
+			results[i] = r
+		end)
+	end
+	w:runUntil(function()
+		for i in list do
+			if results[i] == nil then
+				return false
+			end
+		end
+		return true
+	end, timeout or 120, "caminhadas terminarem")
+	return results
+end
+
 function Harness:rootMapPosition(player)
 	local root = self.world:rootOf(player)
 	local map = self:map()

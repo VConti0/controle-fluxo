@@ -20,6 +20,13 @@ return table.freeze({
 	-- Mapa fixo para teste; vazio = escolha normal.
 	FIXED_MAP = "",
 	DEFAULT_VARIANT = "Classica",
+	-- Peso de cada variação no sorteio da rodada (docs/equipe2-etapas2-3.md, seção 2).
+	VARIANT_WEIGHTS = table.freeze({ Classica = 2, Empurra = 1 }),
+	-- Como os jogadores ficam parados na contagem: "Anchor" (raiz ancorada) é o padrão.
+	START_FREEZE = "Anchor",
+	-- Limites aceitos para o TimeLimit de um mapa, em segundos.
+	MAP_TIME_LIMIT_MIN = 30,
+	MAP_TIME_LIMIT_MAX = 900,
 
 	-- Detecção de checkpoint, queda e validação
 	TRACK_HZ = 10,
@@ -38,4 +45,11 @@ return table.freeze({
 
 	-- Duplas
 	DUO_INVITE_SECONDS = 30,
+	DUO_INVITE_COOLDOWN = 2,
+
+	-- Dados salvos (melhores tempos), um DataStore por modo de jogo.
+	DATA_STORE_NAME = "Gincana",
+	DATA_SAVE_INTERVAL = 60,
+	DATA_LOAD_RETRIES = 3,
+	DATA_MIN_RECORD_SECONDS = 5,
 })
