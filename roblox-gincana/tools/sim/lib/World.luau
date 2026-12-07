@@ -112,6 +112,7 @@ function World.new(options: { [string]: any }?)
 	self.memberCache = {}
 	self.nativeMethodCache = {}
 	self.safeProp = {}
+	self.dbPropCache = {}
 	self.remoteQueue = {}
 	self.pendingRemote = {}
 	self.clients = {}
@@ -289,6 +290,10 @@ function World:wrap(raw: any): any
 end
 
 function World:wrapValue(value: any): any
+	local basic = type(value)
+	if basic ~= "userdata" and basic ~= "table" then
+		return value
+	end
 	local t = nativeTypeof(value)
 	if t == "Instance" then
 		return self:wrap(value)
@@ -325,13 +330,33 @@ function World:_member(className: string, key: string)
 end
 
 function World:_isDbProp(className: string, key: string)
+	local cache = self.dbPropCache[className]
+	if not cache then
+		cache = {}
+		self.dbPropCache[className] = cache
+	end
+	local hit = cache[key]
+	if hit ~= nil then
+		return hit or nil
+	end
+	local found = false
 	for _, c in self.chainOf(className) do
 		local prop = self.db:GetClass(c).Properties[key]
 		if prop then
-			return prop
+			found = { Scriptability = prop.Scriptability, Datatype = prop.Datatype }
+			break
 		end
 	end
-	return nil
+	cache[key] = found
+	return found or nil
+end
+
+local function getRaw(raw, key)
+	return raw[key]
+end
+
+local function setRaw(raw, key, value)
+	raw[key] = value
 end
 
 local function translateError(className: string, key: string, err: any, fullName: string): string
@@ -372,21 +397,40 @@ function World:_index(raw, className: string, key: any)
 	if methodCache and methodCache[key] then
 		return methodCache[key]
 	end
-	local ok, value = pcall(function()
-		return raw[key]
-	end)
+	local ok, value = pcall(getRaw, raw, key)
 	if not ok then
 		error(translateError(className, key, value, raw:GetFullName()), 3)
 	end
 	if type(value) == "function" then
 		local world = self
 		local native = value
+		local rawOf = self.rawOf
 		local wrapper = function(selfArg, ...)
-			local selfRaw = world.rawOf[selfArg]
+			local selfRaw = rawOf[selfArg]
 			if selfRaw == nil then
 				error(`{className}.{key} precisa ser chamado com ':'`, 2)
 			end
 			local n = select("#", ...)
+			if n <= 2 then
+				-- caminho rápido (quase todas as chamadas): até 2 argumentos, até 2 resultados
+				local a, b = ...
+				local ra = if a ~= nil then rawOf[a] else nil
+				local rb = if b ~= nil then rawOf[b] else nil
+				if ra == nil then
+					ra = a
+				end
+				if rb == nil then
+					rb = b
+				end
+				local okCall, r1, r2 = pcall(native, selfRaw, ra, rb)
+				if not okCall then
+					error(translateError(className, key, r1, selfRaw:GetFullName()), 2)
+				end
+				if r2 == nil then
+					return world:wrapValue(r1)
+				end
+				return world:wrapValue(r1), world:wrapValue(r2)
+			end
 			local args = table.pack(...)
 			for i = 1, n do
 				local r = world.rawOf[args[i]]
@@ -458,9 +502,7 @@ function World:_newindex(raw, className: string, key: any, value: any)
 	if watched then
 		old = raw[key]
 	end
-	local ok, err = pcall(function()
-		raw[key] = rawValue
-	end)
+	local ok, err = pcall(setRaw, raw, key, rawValue)
 	if not ok then
 		error(translateError(className, key, err, raw:GetFullName()), 3)
 	end
@@ -2024,10 +2066,22 @@ end
 
 function World:_characterParts()
 	local list = {}
+	self.charPartCache = self.charPartCache or setmetatable({}, { __mode = "k" })
 	for playerRaw, side in self.sideOfPlayer do
-		if not side.dead and playerRaw.Character and playerRaw.Character.Parent then
-			for _, d in playerRaw.Character:GetDescendants() do
-				if d:IsA("BasePart") and d.CanTouch then
+		local character = not side.dead and playerRaw.Character
+		if character and character.Parent then
+			local parts = self.charPartCache[character]
+			if not parts then
+				parts = {}
+				for _, d in character:GetDescendants() do
+					if d:IsA("BasePart") then
+						table.insert(parts, d)
+					end
+				end
+				self.charPartCache[character] = parts
+			end
+			for _, d in parts do
+				if d.CanTouch then
 					table.insert(list, { raw = d, side = side, box = { partAabb(d) } })
 				end
 			end
