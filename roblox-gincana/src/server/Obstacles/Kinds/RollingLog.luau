@@ -2,8 +2,6 @@
 -- Tronco rolante: cilindro com o eixo no X local (atravessa a pista) girado por um motor de dobradiça
 -- ancorado a uma base invisível. O jogador anda em cima e é levado pela velocidade da superfície.
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Obstacles = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Obstacles")
 local Physics = require(script.Parent.Parent.Physics)
 
 local DENSITY = 5

@@ -194,7 +194,7 @@ Schema.KINDS = {
 
 -- Peças filhas diretas com o nome dado que são BasePart (várias, para tipos `multi`).
 function Schema.partsNamed(root: Instance, name: string): { Instance }
-	local found = {}
+	local found: { Instance } = {}
 	for _, child in root:GetChildren() do
 		if child.Name == name and child:IsA("BasePart") then
 			table.insert(found, child)
@@ -296,7 +296,7 @@ function Schema.read(root: Instance): { [string]: any }
 		return params
 	end
 	for name, spec in kind.attributes do
-		local value = root:GetAttribute(name)
+		local value: any = root:GetAttribute(name)
 		if typeof(value) ~= spec.kind or (spec.kind == "number" and value ~= value) then
 			value = spec.default
 		end

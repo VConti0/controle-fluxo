@@ -72,7 +72,7 @@ function Theme.apply(map: Model)
 				existing.Parent = nil
 			end
 		end
-		local copy = atmosphere:Clone()
+		local copy = atmosphere:Clone() :: Atmosphere
 		copy.Parent = Lighting
 		appliedAtmosphere = copy
 	end

@@ -2,8 +2,6 @@
 -- Disco giratório: cilindro com o eixo vertical, girado por um motor de dobradiça. O jogador anda em
 -- cima e é levado (e empurrado para fora pela borda) pela física.
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Obstacles = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Obstacles")
 local Physics = require(script.Parent.Parent.Physics)
 
 local DENSITY = 5
