@@ -37,9 +37,16 @@ end
 local Section = {}
 Section.__index = Section
 
--- Ponto no topo do trecho, a `dz` do início (e `dx` do centro em X).
+-- Ponto no topo do trecho, a `dz` do início (e `dx` do centro em X). Em rampa (top0 ~= nil) a
+-- altura é interpolada entre a ponta de entrada (top0) e a de saída (top).
 function Section.at(self: any, dz: number?, dx: number?): any
-	return Vector3.new(self.x + (dx or 0), self.top, self.z0 + (dz or 0))
+	local z = dz or 0
+	local y = self.top
+	if self.top0 ~= nil and self.z1 > self.z0 then
+		local t = math.clamp(z / (self.z1 - self.z0), 0, 1)
+		y = self.top0 + (self.top - self.top0) * t
+	end
+	return Vector3.new(self.x + (dx or 0), y, self.z0 + z)
 end
 
 local function newSection(parts: { any }, z0: number, z1: number, top: number, minX: number, maxX: number, step: number): any
@@ -231,6 +238,22 @@ function Map:_section(part: any, z0: number, length: number, top: number, x: num
 	return section
 end
 
+-- Faz de conta que a corrente de ar (fanLift) ainda espera o seu piso: nenhum outro trecho pode
+-- vir antes dele (docs/equipe1-mapas.md, seção 1.1).
+function Map:_noFan()
+	assert(self.fanPending == nil, "fanLift: o próximo trecho tem de ser floor{rise = rise}, sem gap")
+end
+
+-- Peça inclinada de uma rampa (seção 2.1 do projeto dos mapas): tamanho e CFrame de uma Part de
+-- espessura 1 cujo topo vai de `topStart` (em z0) a `topStart + rise` (em z0 + length). Não usa
+-- WedgePart porque a orientação da cunha não dá para conferir fora do Studio.
+function Map:_slope(x: number, topStart: number, rise: number, z0: number, length: number, width: number): (any, any)
+	local a = math.atan2(rise, length)
+	local size = Vector3.new(width, 1, math.sqrt(length * length + rise * rise))
+	local cframe = CFrame.new(x, topStart + rise / 2 - 0.5 / math.cos(a), z0 + length / 2) * CFrame.Angles(-a, 0, 0)
+	return size, cframe
+end
+
 --------------------------------------------------------------------------------
 -- Trechos
 --------------------------------------------------------------------------------
@@ -274,12 +297,18 @@ end
 
 function Map:gap(length: number)
 	assert(length >= 0, "gap precisa de comprimento não negativo")
+	self:_noFan()
 	self.z += length
 end
 
 function Map:floor(o: any): any
 	assert(self.started, "chame startPad antes")
 	assert(o.length and o.length > 0, "floor precisa de length")
+	local pending = self.fanPending
+	if pending ~= nil then
+		assert(o.rise == pending.rise, `fanLift: o piso seguinte precisa de rise = {pending.rise}`)
+		self.fanPending = nil
+	end
 	local width, x, thickness = o.width or self.width, o.x or 0, o.thickness or 1
 	local top = self.top + (o.rise or 0)
 	local z0 = self.z
@@ -316,36 +345,38 @@ function Map:floor(o: any): any
 	return self:_section(part, z0, o.length, top, x, width)
 end
 
--- Rampa (WedgePart). A parte alta fica do lado +Z; para descer, a peça gira 180 graus em Y.
+-- Rampa: Part inclinada (ver Map:_slope), subindo no sentido +Z; rise negativo desce.
 function Map:ramp(o: any): any
 	assert(self.started, "chame startPad antes")
 	assert(o.length and o.length > 0 and o.rise and o.rise ~= 0, "ramp precisa de length e rise")
 	assert(math.abs(o.rise) / o.length <= RAMP_MAX_SLOPE + 1e-9, `rampa íngreme demais: {math.abs(o.rise) / o.length} (máx {RAMP_MAX_SLOPE})`)
-	local width = o.width or self.width
+	self:_noFan()
+	local width, x = o.width or self.width, o.x or 0
 	local z0 = self.z
-	local low = math.min(self.top, self.top + o.rise)
-	local high = math.max(self.top, self.top + o.rise)
+	local topStart = self.top
 	self.step += 1
-	local rotation = if o.rise > 0 then CFrame.new(0, 0, 0) else CFrame.Angles(0, math.pi, 0)
+	local size, cframe = self:_slope(x, topStart, o.rise, z0, o.length, width)
 	local part = self:_makePart({
 		name = o.name or self:_nextName("Ramp"),
 		parent = self.geometry,
-		class = "WedgePart",
-		size = Vector3.new(width, high - low, o.length),
-		cframe = CFrame.new(0, (low + high) / 2, z0 + o.length / 2) * rotation,
+		size = size,
+		cframe = cframe,
 		color = o.color or self.theme.trackAlt,
 		step = self.step,
 	})
 	part:SetAttribute("RouteRamp", true)
 	self.z = z0 + o.length
-	self.top = self.top + o.rise
-	return self:_section(part, z0, o.length, self.top, 0, width)
+	self.top = topStart + o.rise
+	local section = self:_section(part, z0, o.length, self.top, x, width)
+	section.top0 = topStart
+	return section
 end
 
 -- Várias peças paralelas no mesmo passo (vigas, pedras). Cada entrada: x, width, length,
 -- rise = 0, zOffset = 0. O cursor vai até o fim da peça mais comprida e m.top ao maior topo.
 function Map:row(entries: { any }): any
 	assert(self.started, "chame startPad antes")
+	self:_noFan()
 	assert(#entries > 0, "row precisa de ao menos uma peça")
 	local z0 = self.z
 	self.step += 1
@@ -408,6 +439,7 @@ end
 function Map:checkpoint(o: any?): any
 	local opts = o or {}
 	assert(self.started, "chame startPad antes")
+	self:_noFan()
 	local length = opts.length or 12
 	local width = opts.width or math.max(self.width, 40)
 	local top = self.top + (opts.rise or 0)
@@ -436,6 +468,7 @@ function Map:finish(o: any?): any
 	local opts = o or {}
 	assert(self.started, "chame startPad antes")
 	assert(not self.finished, "finish só pode ser chamado uma vez")
+	self:_noFan()
 	self.finished = true
 	local length = opts.length or 16
 	local width = opts.width or math.max(self.width, 40)
@@ -517,6 +550,12 @@ end
 -- Configuration "Theme" com os atributos de Lighting e, se houver, uma Atmosphere (seção 3.4).
 function Map:_buildTheme()
 	local theme = self.theme
+	if theme.atmosphere then
+		-- O Roblox ignora a névoa de Lighting quando há Atmosphere: só a Atmosphere vale.
+		for _, name in { "FogStart", "FogEnd", "FogColor" } do
+			assert(theme.lighting[name] == nil, `tema com Atmosphere não pode ter {name} (o Roblox o ignora)`)
+		end
+	end
 	local config = Instance.new("Configuration")
 	config.Name = "Theme"
 	for name, value in theme.lighting do
@@ -537,6 +576,7 @@ function Map:build(): any
 	assert(self.started, "mapa sem startPad")
 	assert(self.finished, "mapa sem finish")
 	assert(self.checkpointCount >= 1, "mapa sem checkpoint")
+	self:_noFan()
 	assert(
 		self.physicsCount <= MAX_PHYSICS,
 		`{self.physicsCount} obstáculos com física no servidor, o limite é {MAX_PHYSICS}`
