@@ -1,0 +1,236 @@
+--- a/shim/analyze_shim.cpp	2006-07-24 01:21:28.000000000 +0000
++++ b/shim/analyze_shim.cpp	2026-12-07 01:01:16.831404650 +0000
+@@ -6,8 +6,21 @@
+ #include "Luau/FileResolver.h"
+ #include "Luau/Frontend.h"
+ #include "Luau/Parser.h"
++#include "Luau/LValue.h"
++#include "Luau/Predicate.h"
++#include "Luau/Scope.h"
++#include "Luau/Type.h"
++#include "Luau/TypeInfer.h"
+ 
+ #include <algorithm>
++#include <cstdlib>
++#include <fstream>
++#include <sstream>
++
++LUAU_FASTINT(LuauTarjanChildLimit)
++LUAU_FASTINT(LuauTypeInferIterationLimit)
++LUAU_FASTINT(LuauTypeInferRecursionLimit)
++
+ #include <cctype>
+ #include <cstdint>
+ #include <exception>
+@@ -121,18 +134,97 @@
+ {
+     std::unordered_map<Luau::ModuleName, std::string> sources;
+ 
++    std::unordered_map<std::string, std::string> manifest; // caminho virtual -> arquivo
++    bool manifestLoaded = false;
++
++    void loadManifest()
++    {
++        if (manifestLoaded)
++            return;
++        manifestLoaded = true;
++        const char* path = std::getenv("LUAU_MANIFEST");
++        if (path == nullptr)
++            return;
++        std::ifstream in(path);
++        std::string line;
++        while (std::getline(in, line))
++        {
++            size_t tab = line.find('\t');
++            if (tab == std::string::npos)
++                continue;
++            manifest[line.substr(0, tab)] = line.substr(tab + 1);
++        }
++    }
++
+     std::optional<Luau::SourceCode> readSource(const Luau::ModuleName& name) override
+     {
+         auto iterator = sources.find(name);
+-        if (iterator == sources.end())
++        if (iterator != sources.end())
++            return Luau::SourceCode{iterator->second, Luau::SourceCode::Module};
++        loadManifest();
++        auto m = manifest.find(name);
++        if (m == manifest.end())
++            return std::nullopt;
++        std::ifstream in(m->second);
++        if (!in)
+             return std::nullopt;
+-        return Luau::SourceCode{iterator->second, Luau::SourceCode::Module};
++        std::stringstream buffer;
++        buffer << in.rdbuf();
++        return Luau::SourceCode{buffer.str(), Luau::SourceCode::Module};
++    }
++
++    static std::string parentOf(const std::string& path)
++    {
++        size_t slash = path.rfind('/');
++        if (slash == std::string::npos)
++            return path;
++        return path.substr(0, slash);
+     }
+ 
+-    std::optional<Luau::ModuleInfo> resolveModule(const Luau::ModuleInfo*, Luau::AstExpr* expr, const Luau::TypeCheckLimits&) override
++    static std::string child(const std::string& path, const std::string& name)
++    {
++        if (name == "Parent")
++            return parentOf(path);
++        return path + "/" + name;
++    }
++
++    std::optional<Luau::ModuleInfo> resolveModule(const Luau::ModuleInfo* context, Luau::AstExpr* expr, const Luau::TypeCheckLimits&) override
+     {
+         if (const auto* global = expr->as<Luau::AstExprGlobal>())
+-            return Luau::ModuleInfo{global->name.value};
++        {
++            std::string name = global->name.value;
++            if (name == "script" && context != nullptr)
++                return Luau::ModuleInfo{context->name};
++            return Luau::ModuleInfo{name};
++        }
++        if (const auto* index = expr->as<Luau::AstExprIndexName>())
++        {
++            if (context == nullptr)
++                return std::nullopt;
++            return Luau::ModuleInfo{child(context->name, index->index.value)};
++        }
++        if (const auto* index = expr->as<Luau::AstExprIndexExpr>())
++        {
++            if (context == nullptr)
++                return std::nullopt;
++            if (const auto* key = index->index->as<Luau::AstExprConstantString>())
++                return Luau::ModuleInfo{child(context->name, std::string(key->value.data, key->value.size))};
++            return std::nullopt;
++        }
++        if (const auto* call = expr->as<Luau::AstExprCall>())
++        {
++            const auto* method = call->func->as<Luau::AstExprIndexName>();
++            if (method == nullptr || !call->self || call->args.size < 1 || context == nullptr)
++                return std::nullopt;
++            const auto* arg = call->args.data[0]->as<Luau::AstExprConstantString>();
++            if (arg == nullptr)
++                return std::nullopt;
++            std::string name(arg->value.data, arg->value.size);
++            std::string fn = method->index.value;
++            if (fn == "GetService" || fn == "WaitForChild" || fn == "FindFirstChild")
++                return Luau::ModuleInfo{context->name + "/" + name};
++            return std::nullopt;
++        }
+         if (const auto* string = expr->as<Luau::AstExprConstantString>())
+             return Luau::ModuleInfo{std::string(string->value.data, string->value.size)};
+         return std::nullopt;
+@@ -149,6 +241,60 @@
+     }
+ };
+ 
++// x:IsA("Classe") estreita o tipo de x, como fazem as ferramentas do Roblox.
++struct MagicInstanceIsA final : Luau::MagicFunction
++{
++    std::optional<Luau::WithPredicate<Luau::TypePackId>> handleOldSolver(
++        Luau::TypeChecker& typeChecker,
++        const Luau::ScopePtr& scope,
++        const Luau::AstExprCall& expr,
++        Luau::WithPredicate<Luau::TypePackId>
++    ) override
++    {
++        if (expr.args.size != 1)
++            return std::nullopt;
++        const auto* index = expr.func->as<Luau::AstExprIndexName>();
++        const auto* str = expr.args.data[0]->as<Luau::AstExprConstantString>();
++        if (index == nullptr || str == nullptr)
++            return std::nullopt;
++        std::optional<Luau::LValue> lvalue = Luau::tryGetLValue(*index->expr);
++        std::optional<Luau::TypeFun> tfun = scope->lookupType(std::string(str->value.data, str->value.size));
++        if (!lvalue || !tfun)
++            return std::nullopt;
++        Luau::TypePackId booleanPack = typeChecker.currentModule->internalTypes.addTypePack({typeChecker.booleanType});
++        return Luau::WithPredicate<Luau::TypePackId>{booleanPack, {Luau::IsAPredicate{std::move(*lvalue), expr.location, tfun->type}}};
++    }
++
++    bool infer(const Luau::MagicFunctionCallContext&) override
++    {
++        return false;
++    }
++};
++
++void attachRobloxMagic(Luau::GlobalTypes& globals)
++{
++    for (const char* className : {"Object", "Instance"})
++    {
++        std::optional<Luau::TypeFun> tfun = globals.globalScope->lookupType(className);
++        if (!tfun)
++            continue;
++        auto* ctv = Luau::getMutable<Luau::ExternType>(tfun->type);
++        if (ctv == nullptr)
++            continue;
++        auto prop = ctv->props.find("IsA");
++        if (prop == ctv->props.end() || !prop->second.readTy)
++            continue;
++        if (Luau::getMutable<Luau::FunctionType>(*prop->second.readTy) != nullptr)
++            Luau::attachMagicFunction(*prop->second.readTy, std::make_shared<MagicInstanceIsA>());
++    }
++    // Enum.Nome como tipo: as definições declaram EnumNome.
++    for (const auto& [name, tfun] : globals.globalScope->exportedTypeBindings)
++    {
++        if (name.size() > 4 && name.compare(0, 4, "Enum") == 0 && name != "EnumItem" && name != "Enums")
++            globals.globalScope->importedTypeBindings["Enum"][name.substr(4)] = tfun;
++    }
++}
++
+ struct StrictConfigResolver : Luau::ConfigResolver
+ {
+     StrictConfigResolver()
+@@ -209,7 +355,12 @@
+         frontendOptions.retainFullTypeGraphs = false;
+         frontendOptions.runLintChecks = true;
+         frontend = std::make_unique<Luau::Frontend>(&fileResolver, &configResolver, frontendOptions);
+-        frontend->setLuauSolverMode(Luau::SolverMode::New);
++        FInt::LuauTarjanChildLimit.value = 0;
++        FInt::LuauTypeInferIterationLimit.value = 0;
++        FInt::LuauTypeInferRecursionLimit.value = 1000;
++        const char* solver = std::getenv("LUAU_SOLVER");
++        bool useNew = solver != nullptr && std::string(solver) == "new";
++        frontend->setLuauSolverMode(useNew ? Luau::SolverMode::New : Luau::SolverMode::Old);
+ 
+         Luau::unfreeze(frontend->globals.globalTypes);
+         Luau::registerBuiltinGlobals(*frontend, frontend->globals);
+@@ -626,6 +777,8 @@
+             false,
+             false
+         );
++        if (result.success)
++            attachRobloxMagic(checker->impl->frontend->globals);
+         Luau::freeze(checker->impl->frontend->globals.globalTypes);
+ 
+         if (result.success)
+@@ -678,11 +831,13 @@
+ 
+         checker->impl->frontend->clear();
+         checker->impl->fileResolver.sources.clear();
++        checker->impl->fileResolver.loadManifest();
+         checker->impl->fileResolver.sources[moduleName] = source == nullptr ? std::string() : std::string(source, source_len);
+ 
+         Luau::CheckResult checkResult = checker->impl->frontend->check(moduleName, frontendOptions);
+         for (const auto& error : checkResult.errors)
+-            push_type_error(*storage, error);
++            if (error.moduleName == moduleName)
++                push_type_error(*storage, error);
+         for (const auto& error : checkResult.lintResult.errors)
+             push_lint(*storage, error, 0);
+         for (const auto& warning : checkResult.lintResult.warnings)
+--- a/luau/Analysis/src/RequireTracer.cpp	2006-07-24 01:21:28.000000000 +0000
++++ b/luau/Analysis/src/RequireTracer.cpp	2026-12-07 01:03:37.163132219 +0000
+@@ -84,7 +84,7 @@
+         else if (AstExprGroup* expr = node->as<AstExprGroup>())
+             return expr->expr;
+         else if (AstExprTypeAssertion* expr = node->as<AstExprTypeAssertion>())
+-            return expr->annotation;
++            return expr->annotation->is<AstTypeTypeof>() ? static_cast<AstNode*>(expr->annotation) : static_cast<AstNode*>(expr->expr);
+         else if (AstTypeGroup* expr = node->as<AstTypeGroup>())
+             return expr->type;
+         else if (AstTypeTypeof* expr = node->as<AstTypeTypeof>())
