@@ -4,7 +4,7 @@
 local Harness = require("../lib/Harness")
 local Pier = require("../lib/Pier")
 
-local NAMES = { "Ana", "Bia", "Caio", "Davi", "Eva", "Fabi", "Gil", "Hugo", "Iara", "Kiko", "Kiko", "Lia" }
+local NAMES = { "Ana", "Bia", "Caio", "Davi", "Eva", "Fabi", "Gil", "Hugo", "Iara", "Juca", "Kiko", "Lia" }
 
 return function()
 	local h = Harness.new("7 · doze corredores")
@@ -42,32 +42,32 @@ return function()
 		h:check(inside, "todas as vagas dentro do StartPad")
 		h:check(minDistance >= 3, "vagas a pelo menos 3 studs", string.format("%.2f", minDistance))
 
-		-- Kiko (juca) morre no Countdown: o personagem novo volta para a vaga, ancorado.
-		local juca = players[11]
-		local slot = w:rootOf(juca).CFrame.Position
-		local old = w:unwrap(juca).Character
+		-- Kiko morre no Countdown: o personagem novo volta para a vaga, ancorado.
+		local kiko = players[11]
+		local slot = w:rootOf(kiko).CFrame.Position
+		local old = w:unwrap(kiko).Character
 		w:setHealth(old:FindFirstChildOfClass("Humanoid"), 0)
-		-- Iara sai no Countdown.
+		-- Lia sai no Countdown.
 		w:removePlayer(players[12])
 		w:runFor(0.5)
 		h:equal(w:phase(), "Countdown", "saída no Countdown não derruba a rodada")
 		h:waitPhase("Racing", 4)
 		h:equal(w:round("Racers"), 11, "Racers = 11 depois da saída da Lia")
 
-		-- Os oito que ficaram correm, cada um um pouco mais devagar.
+		-- Dez correm, cada um um pouco mais devagar.
 		local walks = {}
 		for i = 1, 10 do
 			table.insert(walks, { players[i], Pier.fullRoute(), 16 - (i - 1) * 0.5 })
 		end
 		h:walkTogether(walks, 80)
 		w:runUntil(function()
-			return w:unwrap(juca).Character ~= old
+			return w:unwrap(kiko).Character ~= old
 		end, 10, "Kiko renascer")
 		w:runFor(0.5)
-		local back = w:rootOf(juca)
-		h:note(string.format("Kiko renasceu em %s (vaga era %s)", tostring(h:rootMapPosition(juca)), tostring(h:map().PrimaryPart.CFrame:PointToObjectSpace(slot))))
-		local jucaPos = h:rootMapPosition(juca)
-		h:check(math.abs(jucaPos.Z) <= 14, "Kiko (morreu no Countdown) volta à largada", tostring(jucaPos))
+		local back = w:rootOf(kiko)
+		h:note(string.format("Kiko renasceu em %s (vaga era %s)", tostring(h:rootMapPosition(kiko)), tostring(h:map().PrimaryPart.CFrame:PointToObjectSpace(slot))))
+		local kikoPos = h:rootMapPosition(kiko)
+		h:check(math.abs(kikoPos.Z) <= 14, "Kiko (morreu no Countdown) volta à largada", tostring(kikoPos))
 		h:check(not back.Anchored, "Kiko não fica preso ancorado depois da largada")
 		w:runFor(0.5)
 		local places = {}
