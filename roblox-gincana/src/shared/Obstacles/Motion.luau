@@ -103,4 +103,30 @@ function Motion.sweep(u: number): number
 	return 0.5 - 0.5 * math.cos(2 * math.pi * u)
 end
 
+-- Aproxima `current` de `target` em no máximo `maxDelta` (aceleração * dt), sem passar do alvo.
+function Motion.approach(current: number, target: number, maxDelta: number): number
+	if current < target then
+		return math.min(current + maxDelta, target)
+	end
+	return math.max(current - maxDelta, target)
+end
+
+-- O mesmo em 2D (gelo: velocidade horizontal). O passo é limitado pelo COMPRIMENTO do vetor, então a
+-- aceleração é a mesma em qualquer direção.
+function Motion.approach2(x: number, z: number, targetX: number, targetZ: number, maxDelta: number): (number, number)
+	local dx, dz = targetX - x, targetZ - z
+	local distance = math.sqrt(dx * dx + dz * dz)
+	if distance <= maxDelta then
+		return targetX, targetZ
+	end
+	local k = maxDelta / distance
+	return x + dx * k, z + dz * k
+end
+
+-- Pêndulo: velocidade (rad/s!) do servo da dobradiça. O balanço vai de -Angle a +Angle (2*Angle graus)
+-- em meio período; 10% a mais para o servo chegar antes da troca de alvo.
+function Motion.pendulumAngularSpeed(angleDegrees: number, period: number): number
+	return math.rad(2 * angleDegrees) / (period / 2) * 1.1
+end
+
 return Motion

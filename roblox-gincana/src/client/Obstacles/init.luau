@@ -25,6 +25,9 @@ local KINDS: { [string]: Kind } = {
 	DisappearingFloor = require(script.Kinds.DisappearingFloor),
 	Press = require(script.Kinds.Press),
 	Trampoline = require(script.Kinds.Trampoline),
+	Ice = require(script.Kinds.Ice),
+	Fan = require(script.Kinds.Fan),
+	Laser = require(script.Kinds.Laser),
 }
 
 local WAIT_FOR_PARTS_SECONDS = 5

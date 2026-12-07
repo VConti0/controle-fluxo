@@ -88,13 +88,23 @@ function Physics.noCollide(ctx: Ctx, a: BasePart, b: BasePart)
 	ctx.own(constraint)
 end
 
+-- Solda duas peças que serão soltas juntas (Arm e Bob do pêndulo). Criada ANTES de soltar, para
+-- que a posição relativa gravada na solda seja a do arquivo do mapa.
+function Physics.weld(ctx: Ctx, a: BasePart, b: BasePart)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = a
+	weld.Part1 = b
+	weld.Parent = a
+	ctx.own(weld)
+end
+
 export type HingeOptions = {
 	-- Motor: velocidade constante (graus/s, o sinal é o sentido em torno de `axisW`).
 	motorDegreesPerSecond: number?,
-	-- Servo: ângulo alvo em graus e velocidade angular máxima em graus/s.
+	-- Servo: ângulo alvo em GRAUS e velocidade angular máxima em RAD/s (unidades da propriedade).
 	servo: boolean?,
 	targetDegrees: number?,
-	servoDegreesPerSecond: number?,
+	servoRadiansPerSecond: number?,
 }
 
 function Physics.hinge(
@@ -112,7 +122,7 @@ function Physics.hinge(
 	if options.servo then
 		hinge.ActuatorType = Enum.ActuatorType.Servo
 		hinge.ServoMaxTorque = HUGE_FORCE
-		hinge.AngularSpeed = math.rad(options.servoDegreesPerSecond or 90) -- rad/s
+		hinge.AngularSpeed = options.servoRadiansPerSecond or math.rad(90) -- rad/s
 		hinge.TargetAngle = options.targetDegrees or 0 -- graus
 	else
 		hinge.ActuatorType = Enum.ActuatorType.Motor

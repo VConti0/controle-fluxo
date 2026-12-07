@@ -21,6 +21,11 @@ local KINDS: { [string]: Kind } = {
 	Sweeper = require(script.Kinds.Sweeper),
 	MovingPlatform = require(script.Kinds.MovingPlatform),
 	FallingPlatform = require(script.Kinds.FallingPlatform),
+	Conveyor = require(script.Kinds.Conveyor),
+	Pendulum = require(script.Kinds.Pendulum),
+	RollingLog = require(script.Kinds.RollingLog),
+	PushWall = require(script.Kinds.PushWall),
+	RotatingDisc = require(script.Kinds.RotatingDisc),
 }
 
 type Step = { fn: (dt: number) -> (), dead: boolean }

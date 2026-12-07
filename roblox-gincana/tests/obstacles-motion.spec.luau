@@ -174,4 +174,40 @@ tests["laserOn e sweep"] = function()
 	assert(near(Motion.sweep(0.9999999), 0, 1e-6))
 end
 
+tests["approach: aproxima sem passar do alvo"] = function()
+	assert(near(Motion.approach(0, 10, 3), 3))
+	assert(near(Motion.approach(9, 10, 3), 10), "nao ultrapassa")
+	assert(near(Motion.approach(10, 10, 3), 10))
+	assert(near(Motion.approach(5, -10, 3), 2), "desce")
+	assert(near(Motion.approach(-9, -10, 3), -10))
+	assert(near(Motion.approach(1, 2, 0), 1), "passo zero")
+end
+
+tests["approach2: limita pelo comprimento do vetor"] = function()
+	local x, z = Motion.approach2(0, 0, 3, 4, 2.5)
+	assert(near(x, 1.5) and near(z, 2), `{x}, {z}`)
+	x, z = Motion.approach2(0, 0, 3, 4, 5)
+	assert(near(x, 3) and near(z, 4), "chega exato")
+	x, z = Motion.approach2(0, 0, 3, 4, 100)
+	assert(near(x, 3) and near(z, 4), "nao passa")
+	x, z = Motion.approach2(10, 0, 0, 0, 4)
+	assert(near(x, 6) and near(z, 0), "freia")
+	x, z = Motion.approach2(1, 1, 1, 1, 0)
+	assert(near(x, 1) and near(z, 1), "ja no alvo com passo zero")
+	-- aceleracao igual em qualquer direcao: 10 passos de 1 chegam a distancia 10
+	x, z = 0, 0
+	for _ = 1, 10 do
+		x, z = Motion.approach2(x, z, 6, 8, 1)
+	end
+	assert(near(x, 6) and near(z, 8), `{x}, {z}`)
+end
+
+tests["pendulumAngularSpeed: rad/s, 10% de folga"] = function()
+	-- Angle 55, Period 3: 110 graus em 1.5 s = 73.33 graus/s = 1.2799 rad/s; x1.1
+	local expected = math.rad(110) / 1.5 * 1.1
+	assert(near(Motion.pendulumAngularSpeed(55, 3), expected, 1e-12))
+	assert(Motion.pendulumAngularSpeed(55, 3) < 3, "rad/s, nao graus/s")
+	assert(near(Motion.pendulumAngularSpeed(10, 1.5), math.rad(20) / 0.75 * 1.1, 1e-12))
+end
+
 return tests
