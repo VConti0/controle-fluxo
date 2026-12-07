@@ -37,15 +37,19 @@ function Hit.characterInBox(cf: CFrame, size: Vector3, rootPos: Vector3, margin:
 	return false
 end
 
--- Prensa: raiz sob a cabeça (projeção XZ encolhida 0,5 de cada lado) e o fundo da cabeça
--- já a menos de 2,5 acima da raiz (quase tocando a cabeça do personagem).
+-- Prensa: raiz na projeção XZ da cabeça (encolhida 0,5 de cada lado), o fundo da cabeça já a menos
+-- de 2,5 acima da raiz (quase tocando a cabeça do personagem) e a raiz abaixo do TOPO da cabeça.
+-- Usar o topo (e não o fundo) cobre o quadro perdido: com FPS baixo a cabeça pode passar da cabeça
+-- do personagem para dentro dele num quadro só; raiz dentro da cabeça também esmaga. Quem está em pé
+-- em cima da cabeça tem a raiz acima do topo e não é esmagado.
 function Hit.pressCrushes(headCF: CFrame, headSize: Vector3, rootPos: Vector3): boolean
 	local lp = headCF:PointToObjectSpace(rootPos)
 	if math.abs(lp.X) > headSize.X / 2 - 0.5 or math.abs(lp.Z) > headSize.Z / 2 - 0.5 then
 		return false
 	end
 	local bottom = headCF.Position.Y - headSize.Y / 2
-	return rootPos.Y < bottom and bottom < rootPos.Y + 2.5
+	local top = headCF.Position.Y + headSize.Y / 2
+	return rootPos.Y < top and bottom < rootPos.Y + 2.5
 end
 
 -- Trampolim: XZ dentro do topo (+0,5) e pés (raiz - 3) entre topo - 0,5 e topo + 1.

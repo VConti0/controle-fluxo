@@ -21,8 +21,11 @@ function MovingPlatform.start(ctx: Physics.Ctx)
 	local phase = params.Phase :: number
 	local travel = length / speed
 
+	-- Offset é local à Platform (§2); o eixo do prismático é em coordenadas do mundo. Calculado antes de
+	-- soltar a peça, a partir do CFrame atual (o mapa já foi movido com PivotTo).
+	local directionW = platform.CFrame:VectorToWorldSpace(offset.Unit)
 	local anchor = Physics.anchorFor(ctx, platform)
-	local prismatic = Physics.prismatic(ctx, anchor, platform, offset.Unit, length, speed / ARRIVAL_MARGIN)
+	local prismatic = Physics.prismatic(ctx, anchor, platform, directionW, length, speed / ARRIVAL_MARGIN)
 	Physics.release(ctx, platform, DENSITY)
 
 	-- Só escreve na constraint quando o alvo muda (2 vezes por ciclo), nunca a cada quadro.

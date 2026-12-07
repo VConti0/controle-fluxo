@@ -25,10 +25,16 @@ tests["pressCrushes: ainda longe do fundo = nao"] = function()
 end
 
 tests["pressCrushes: em cima da cabeca = nao"] = function()
-	-- raiz acima do fundo (em cima ou dentro da cabeca)
+	-- topo da cabeca em y = 18; em pe nele, a raiz fica em 21
 	assert(not Hit.pressCrushes(head, headSize, V3.new(0, 21, 0)), "em pe no topo")
-	assert(not Hit.pressCrushes(head, headSize, V3.new(0, 10, 0)), "raiz exatamente no fundo")
-	assert(not Hit.pressCrushes(head, headSize, V3.new(0, 12, 0)))
+	assert(not Hit.pressCrushes(head, headSize, V3.new(0, 18, 0)), "raiz exatamente no topo")
+end
+
+tests["pressCrushes: raiz dentro da cabeca = sim (quadro perdido com FPS baixo)"] = function()
+	assert(Hit.pressCrushes(head, headSize, V3.new(0, 10, 0)), "raiz exatamente no fundo")
+	assert(Hit.pressCrushes(head, headSize, V3.new(0, 12, 0)), "raiz dentro da cabeca")
+	-- cabeca ja embaixo (fundo no piso y = 0.5), personagem em pe no piso (raiz 3.5)
+	assert(Hit.pressCrushes(CF.new(0, 4.5, 0), headSize, V3.new(0, 3.5, 0)), "cabeca pulou o personagem")
 end
 
 tests["pressCrushes: ao lado = nao"] = function()

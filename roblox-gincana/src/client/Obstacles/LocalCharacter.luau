@@ -73,7 +73,12 @@ function LocalCharacter.fall(reason: string)
 		lockedUntil = now + IDLE_LOCK_SECONDS
 		return
 	end
-	respawn.fall(character, reason)
+	-- Erro dentro de Respawn não pode desligar o passo do obstáculo que chamou (o laço desliga
+	-- passos que dão erro): avisa e segue.
+	local ok, err = pcall(respawn.fall, character, reason)
+	if not ok then
+		warn(`[Obstacles] Respawn.fall falhou ({reason}): {err}`)
+	end
 	lockedUntil = now + (if player:GetAttribute("InRace") == true then LOCK_SECONDS else IDLE_LOCK_SECONDS)
 end
 

@@ -211,16 +211,8 @@ local function solidReach(part: any, root: any?): Rect
 	return rect
 end
 
-local function check(map: any): { string }
-	local problems: { string } = {}
-	local function fail(message: string)
-		table.insert(problems, message)
-	end
-
-	local gravityAttr = map:GetAttribute("Gravity")
-	local gravity: number = if type(gravityAttr) == "number" then gravityAttr else jump.GRAVITY
-
-	-- 1. Agrupa as peças de rota por passo.
+-- Agrupa as peças de rota por passo (RouteStep). `fail` recebe os problemas de formato.
+local function collect(map: any, fail: (string) -> ()): ({ Piece }, { [number]: { Piece } }, number)
 	local pieces: { Piece } = {}
 	local byStep: { [number]: { Piece } } = {}
 	local maxStep = -1
@@ -252,6 +244,20 @@ local function check(map: any): { string }
 		table.insert(byStep[step], piece)
 		maxStep = math.max(maxStep, step)
 	end
+	return pieces, byStep, maxStep
+end
+
+local function check(map: any): { string }
+	local problems: { string } = {}
+	local function fail(message: string)
+		table.insert(problems, message)
+	end
+
+	local gravityAttr = map:GetAttribute("Gravity")
+	local gravity: number = if type(gravityAttr) == "number" then gravityAttr else jump.GRAVITY
+
+	-- 1. Agrupa as peças de rota por passo.
+	local pieces, byStep, maxStep = collect(map, fail)
 	if #pieces == 0 then
 		fail("nenhuma peça tem RouteStep: o mapa não tem rota")
 		return problems
@@ -408,4 +414,39 @@ local function check(map: any): { string }
 	return problems
 end
 
-return check
+-- Maior vão "melhor caso" entre passos vizinhos: para cada peça do passo k+1, o menor vão até
+-- alguma peça do passo k (com os movimentos); devolve o maior desses números e onde ocorre.
+local function largestGap(map: any): (number, string)
+	local pieces, byStep, maxStep = collect(map, function() end)
+	local worst, where = 0, ""
+	if #pieces == 0 then
+		return worst, where
+	end
+	for k = 0, maxStep - 1 do
+		local from, to = byStep[k], byStep[k + 1]
+		if not from or not to then
+			continue
+		end
+		for _, b in to do
+			local best = math.huge
+			for _, a in from do
+				for _, ra in positions(a) do
+					for _, rb in positions(b) do
+						best = math.min(best, gapBetween(ra, rb))
+					end
+				end
+			end
+			if best > worst then
+				worst, where = best, `{b.label} (passo {k + 1})`
+			end
+		end
+	end
+	return worst, where
+end
+
+-- O módulo é chamável (check(map)) e expõe largestGap para relatórios e testes.
+return setmetatable({ check = check, largestGap = largestGap }, {
+	__call = function(_, map: any): { string }
+		return check(map)
+	end,
+})
