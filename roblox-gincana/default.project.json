@@ -23,6 +23,7 @@
     },
     "Workspace": {
       "$className": "Workspace",
+      "$properties": { "StreamingEnabled": false },
       "Lobby": {
         "$className": "Model",
         "Floor": {

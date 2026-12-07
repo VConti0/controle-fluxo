@@ -13,6 +13,7 @@ mudar o outro, e só o coordenador altera os dois.
 | Equipe 2 — Sistemas | `src/server/Round/`, `src/server/Players/`, `src/server/Data/`, `src/client/UI/`, `src/shared/Net/`, `src/shared/Logic/`, `src/shared/Respawn.luau` |
 | Coordenador | `default.project.json`, `src/server/init.server.luau`, `src/client/init.client.luau`, `src/shared/Config.luau`, `src/shared/MapContract.luau`, `tools/build.sh`, `tools/build-maps.luau`, `tools/validate-maps.luau`, `tests/run.luau`, `docs/` |
 
+Cada equipe também cria os testes dos seus módulos puros em `tests/<modulo>.spec.luau`.
 Ninguém edita arquivo de outro dono; quem precisa de mudança pede ao coordenador.
 
 ## 2. O mapa
@@ -48,8 +49,11 @@ vem de etiquetas (CollectionService) e atributos.
 | `StartGate` | 0 ou mais | Barreiras que seguram os jogadores na contagem. A Equipe 2 as torna atravessáveis e invisíveis na largada |
 | `Checkpoint` | 1 ou mais | Piso de checkpoint, dentro da pasta `Checkpoints`. Atributo `Index` de 1 a N, sem buracos. `Anchored`, com colisão, ocupa toda a largura da pista e tem no mínimo 8 studs de profundidade. O jogador reaparece em cima dele |
 | `Finish` | 1 | Piso de chegada. `Anchored`, com colisão, ocupa toda a largura da pista |
-| `Kill` | 0 ou mais | Peça que derruba quem encosta (água, lava), dentro da pasta `KillZones` |
+| `Kill` | 0 ou mais | Peça que derruba quem encosta (água, lava), dentro da pasta `KillZones`. É um `Part` de forma `Block` com `CanTouch = true` |
 | `Obstacle` | 0 ou mais | Raiz de um obstáculo, dentro da pasta `Obstacles`. Atributo `Type` (string) diz qual; os demais atributos são definidos pela Equipe 1 |
+
+Os 14 studs acima de cada `Checkpoint` e do `Finish` são a área de detecção: o
+caminho do jogador passa por ela e nada sólido a tampa.
 
 Pastas dentro do modelo: `Geometry` (chão, paredes, enfeites), `Checkpoints`,
 `Obstacles`, `KillZones`. O StartPad e o Finish ficam direto no modelo.
@@ -90,10 +94,16 @@ Obstacles.stop(map: Model)   -- chamada antes de o mapa ser destruído
 Obstacles.init()             -- chamada uma vez; liga-se sozinho às peças etiquetadas que surgirem no Workspace
 ```
 
-A Equipe 2 chama `start` logo depois de posicionar o mapa e `stop` antes de
-destruí-lo. Antes de chamar `start`, ela grava no modelo o atributo `RoundStart`
-com `workspace:GetServerTimeNow()`. Obstáculo cíclico calcula sua posição a
-partir desse instante, para todos os jogadores verem a mesma coisa.
+O mapa da rodada fica em `Workspace.Arena`. A Equipe 2 chama `start` logo depois
+de posicionar o mapa e `stop` antes de destruí-lo. Antes de chamar `start`, ela
+grava no modelo o atributo `RoundStart` com `workspace:GetServerTimeNow()`.
+Obstáculo cíclico calcula sua posição a partir desse instante, para todos os
+jogadores verem a mesma coisa. `RoundStart` é o carregamento do mapa, alguns
+segundos antes da largada; o instante da largada fica em
+`ReplicatedStorage.RoundState`, atributo `RaceStartAt`.
+
+A gravidade do mapa (`Gravity`) vale para o servidor inteiro enquanto o mapa
+está carregado, lobby incluído.
 
 Peças de mapas guardados em `ServerStorage` não se movem; só o que está dentro
 do `Workspace` fica ativo.
@@ -104,6 +114,10 @@ do `Workspace` fica ativo.
   Equipe 2 por grupos de colisão. A Equipe 1 não assume nenhum dos dois casos:
   a pista precisa funcionar com 50 jogadores que se atravessam e com 50 que se
   bloqueiam. Obstáculos colidem com jogadores normalmente.
+- Os personagens usam os grupos de colisão `PlayersGhost`, `RacersGhost` e
+  `RacersSolid`, e os três colidem com `Default`. Um obstáculo que use grupo de
+  colisão próprio precisa colidir com os três. A troca de grupo só acontece
+  entre rodadas.
 - O personagem usa velocidade e pulo padrão do Roblox (16 studs/s, pulo de
   7,2 studs), a não ser que o mapa mude a gravidade. A Equipe 1 dimensiona os
   vãos para isso.
