@@ -102,17 +102,37 @@ tests["characterInBox: pes, raiz ou cabeca bastam"] = function()
 	assert(Hit.characterInBox(beam, size, V3.new(0, 5, 0.4), 0.2), "dentro com margem")
 end
 
-tests["characterInBox: concorda com pointInBox em caixa girada"] = function()
+tests["characterInBox: feixe fino entre os pes e a raiz acerta"] = function()
+	-- laser que pisca a 2,5 do piso; o personagem em pé tem a raiz a 3 e os pés amostrados a 0,5
+	local beam = CF.new(0, 2.5, 0)
+	local size = V3.new(20, 0.4, 0.4)
+	assert(Hit.characterInBox(beam, size, V3.new(0, 3, 0), 0), "em pe, atravessado pelo feixe")
+	assert(not Hit.characterInBox(beam, size, V3.new(0, 3, 1), 0), "um passo antes")
+	assert(not Hit.characterInBox(beam, size, V3.new(0, 5.5, 0), 0), "pulando por cima")
+end
+
+tests["characterInBox: caixa girada contem os 3 pontos e nada alem do segmento"] = function()
 	local cf = CF.new(3, 4, 5) * CF.Angles(0.3, 0.8, -0.4)
 	local size = V3.new(6, 3, 5)
 	for x = -4, 4 do
 		for y = -2, 2 do
 			for z = -4, 4 do
 				local root = cf.Position + V3.new(x, y * 2, z)
-				local expected = Hit.pointInBox(cf, size, root, 0.2)
-					or Hit.pointInBox(cf, size, root - V3.new(0, 2.5, 0), 0.2)
-					or Hit.pointInBox(cf, size, root + V3.new(0, 2, 0), 0.2)
-				assert(Hit.characterInBox(cf, size, root, 0.2) == expected, `divergiu em {root}`)
+				local got = Hit.characterInBox(cf, size, root, 0.2)
+				local sampled = false
+				for step = 0, 45 do
+					local p = root + V3.new(0, -2.5 + step * 0.1, 0)
+					sampled = sampled or Hit.pointInBox(cf, size, p, 0.2)
+				end
+				if sampled then
+					assert(got, `ponto do segmento dentro, mas nao acertou em {root}`)
+				end
+				local far = Hit.pointInBox(cf, size, root, 3)
+					or Hit.pointInBox(cf, size, root - V3.new(0, 2.5, 0), 3)
+					or Hit.pointInBox(cf, size, root + V3.new(0, 2, 0), 3)
+				if not far then
+					assert(not got, `acertou longe da caixa em {root}`)
+				end
 			end
 		end
 	end

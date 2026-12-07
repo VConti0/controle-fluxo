@@ -3,7 +3,7 @@
 -- desenhar. Módulo puro: recebe CFrame/Vector3 prontos e usa só métodos e aritmética
 -- (o Lune não tem Vector3 global, então nenhuma função cria vetor).
 --
--- O personagem é amostrado em 3 pontos: pés (raiz - 2.5), raiz e cabeça (raiz + 2).
+-- O personagem é o segmento vertical dos pés (raiz - 2.5) à cabeça (raiz + 2).
 
 local Hit = {}
 
@@ -18,23 +18,36 @@ function Hit.pointInBox(cf: CFrame, size: Vector3, p: Vector3, margin: number): 
 		and math.abs(lp.Z) <= size.Z / 2 + margin
 end
 
--- Algum dos 3 pontos do personagem dentro da caixa.
+-- O segmento vertical do personagem (dos pés à cabeça) cruza a caixa. Testar o segmento inteiro,
+-- e não só pés, raiz e cabeça, pega o feixe fino que passa entre dois desses pontos.
 function Hit.characterInBox(cf: CFrame, size: Vector3, rootPos: Vector3, margin: number): boolean
 	-- Deslocar o ponto `dy` no eixo Y do mundo muda o ponto local em dy * (linha Y da rotação),
 	-- o que evita construir um Vector3 aqui. O eixo Z do objeto é o oposto de LookVector.
 	local base = cf:PointToObjectSpace(rootPos)
-	local rx, ry, rz = cf.RightVector.Y, cf.UpVector.Y, -cf.LookVector.Y
-	local hx, hy, hz = size.X / 2 + margin, size.Y / 2 + margin, size.Z / 2 + margin
-	for _, dy in { -FEET_DROP, 0, HEAD_RISE } do
-		if
-			math.abs(base.X + dy * rx) <= hx
-			and math.abs(base.Y + dy * ry) <= hy
-			and math.abs(base.Z + dy * rz) <= hz
-		then
-			return true
+	local dir = { cf.RightVector.Y, cf.UpVector.Y, -cf.LookVector.Y }
+	local origin = { base.X, base.Y, base.Z }
+	local half = { size.X / 2 + margin, size.Y / 2 + margin, size.Z / 2 + margin }
+	-- Recorte do segmento p(t) = origin + t * dir, t de -FEET_DROP a HEAD_RISE, contra as 3 faixas.
+	local tMin, tMax = -FEET_DROP, HEAD_RISE
+	for axis = 1, 3 do
+		local o, d, h = origin[axis], dir[axis], half[axis]
+		if math.abs(d) < 1e-9 then
+			if math.abs(o) > h then
+				return false
+			end
+		else
+			local t1, t2 = (-h - o) / d, (h - o) / d
+			if t1 > t2 then
+				t1, t2 = t2, t1
+			end
+			tMin = math.max(tMin, t1)
+			tMax = math.min(tMax, t2)
+			if tMin > tMax then
+				return false
+			end
 		end
 	end
-	return false
+	return true
 end
 
 -- Prensa: raiz na projeção XZ da cabeça (encolhida 0,5 de cada lado), o fundo da cabeça já a menos

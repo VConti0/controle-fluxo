@@ -17,7 +17,8 @@ type Ctx = {
 	own: (thing: Instance | RBXScriptConnection | () -> ()) -> (),
 }
 
-local HIT_MARGIN = 0.2
+-- Meia-largura do corpo: o teste usa só a linha central do personagem.
+local HIT_MARGIN = 0.8
 
 local Laser = {}
 
