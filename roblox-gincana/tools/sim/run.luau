@@ -6,6 +6,7 @@ local process = require("@lune/process")
 local fs = require("@lune/fs")
 
 local SCENARIOS = {
+	{ name = "fidelidade", run = require("./scenarios/fidelity") },
 	{ name = "solo", run = require("./scenarios/solo") },
 	{ name = "quedas", run = require("./scenarios/falls") },
 	{ name = "ninguem-chega", run = require("./scenarios/deadline") },
@@ -13,6 +14,7 @@ local SCENARIOS = {
 	{ name = "interface", run = require("./scenarios/ui") },
 	{ name = "obstaculos", run = require("./scenarios/obstacles") },
 	{ name = "multidao", run = require("./scenarios/crowd") },
+	{ name = "bordas", run = require("./scenarios/edges") },
 }
 
 if not fs.isFile("build/gincana.rbxlx") then

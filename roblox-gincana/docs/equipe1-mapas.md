@@ -27,11 +27,17 @@ Construtor "de rota" cria passo(s) e avança o cursor; "de lugar" recebe `at` e 
 | `m:logs{...}` | de rota | `count`, `diameter = 7`, `gap = 1.5`, `speed = 90`, `riseEach = 0`, `width = m.width` | velocidade de superfície `rad(\|speed\|)·d/2 ≤ 8`; `\|riseEach\| ≤ 1.5`; `6 ≤ d ≤ 8` |
 | `m:discs{...}` | de rota | `count`, `diameter = 24`, `gap = 3`, `speeds = {30, ...}` (um por disco), `x = 0` | `d ≥ 24` (largura para 50); borda `rad(\|speed\|)·d/2 ≤ 12` |
 | `m:fanLift{...}` | de rota (não avança) | `xs`, `width = 10`, `depth = 10`, `rise`, `strength = 40`, `accel = 120` | `6 ≤ rise ≤ 14`; trecho atual com comprimento ≥ `depth + 2`; o próximo chamado tem de ser `floor{rise = rise}` sem `gap` |
-| `m:pendulum{...}` | de lugar | `at`, `length = 14` (altura do pivô acima do piso), `angle = 45`, `period = 3`, `phase = 0`, `bob = Vector3(4,4,4)`, `frame = true` | `length ≥ bob.Y + 8`; alcance lateral `(length-1)·sin(angle) + bob.X/2 ≤ m.width/2` |
+| `m:pendulum{...}` | de lugar | `at`, `width = m.width` (largura do trecho embaixo), `length = 14` (altura do pivô acima do piso), `angle = 45`, `period = 3`, `phase = 0`, `bob = Vector3(4,4,4)`, `frame = true` | `length ≥ bob.Y + 8`; alcance lateral `(length-1)·sin(angle) + bob.X/2 ≤ width/2` |
 | `m:pushWall{...}` | de lugar | `at` (ponto no eixo da pista), `side = -1` (de que lado sai), `size = Vector3(4,6,10)`, `reach = 20`, `outSpeed = 20`, `backSpeed = 6`, `wait = 2`, `holdOut = 0.5`, `phase = 0` | `4 ≤ reach ≤ 30`; `reach ≤ m.width/2 + 6` (empurra até passar do meio, nunca para fora sozinho) |
-| `m:laser{...}` | de lugar | `at`, `mode = "Blink"`, `height = 2.5` (centro do feixe acima do piso), `period = 3`, `onFraction = 0.5`, `offset = nil`, `phase = 0`, `span = m.width + 2` | Sweep exige `offset`; `0.6 ≤ height ≤ 4` |
+| `m:laser{...}` | de lugar | `at`, `mode = "Blink"`, `height = 2.5` (centro do feixe acima do piso), `period = 3`, `onFraction = 0.5`, `offset = nil`, `phase = 0`, `span = m.width` | Sweep exige `offset`; `0.6 ≤ height ≤ 4` |
 
 `sweeper` ganha `lift = 0` (§2.4). Os da Etapa 1 não mudam.
+
+**Largura sob pêndulo.** O Bob só acerta quem está em pé enquanto o fundo dele fica abaixo de `T + 5`
+(cabeça); mais alto, passa por cima. Com `length 14` e Bob 4 isso dá até ~10,5 studs do eixo (+1 de meio
+corpo), qualquer que seja `angle`; com `length 18` e Bob 6, ~13,8. Numa pista de 36 sobravam faixas
+livres de 7 nas bordas e o pêndulo virava enfeite. Por isso todo trecho com pêndulo é estreito (24 a
+28; o barco, 32) e o pêndulo recebe o mesmo `width`.
 
 ### 1.2 Exatamente o que o maplib grava
 
@@ -44,9 +50,9 @@ Construtor "de rota" cria passo(s) e avança o cursor; "de lugar" recebe `at` e 
 | RollingLog | por tronco i (1..count), depois de `gap`: `Log`: Part, **Cylinder** (eixo próprio X = atravessa a pista, sem rotação), `(W, d, d)`, `CFrame.new(0, T_i - d/2, zc)` com `T_i = m.top + i·riseEach` (topo do tronco rente ao piso), Material `Wood`; `DecoAxle`×2: Part `(1, 1, 1)` no centro do tronco em `x = ±(W/2+1)`. Um tronco por raiz; vão final `gap` depois do último | `Type`, `Speed` | Log: `RouteStep` (um passo por tronco), `RouteDrift = (0, 0, -rad(Speed)·d/2)` |
 | RotatingDisc | por disco, depois de `gap`: `Disc`: Part, **Cylinder**, `(1, d, d)`, `CFrame.new(x, m.top-0.5, zc) * CFrame.Angles(0, 0, π/2)` (eixo do cilindro vertical, topo = `m.top`), cores alternando `accent`/`hazard` | `Type`, `Speed` | Disc: `RouteStep` |
 | Fan | por x em `xs`: `Zone`: Part, Block, `(width, rise+4, depth)`, base em `m.top`, z de `m.z-depth` a `m.z`, Transparency 0.9, cor branca, `CanCollide = CanQuery = CanTouch = false`; `DecoBlades`: Part `(width-1, 0.4, depth-1)` em `m.top+0.2`, Metal | `Type`, `Strength`, `Accel` | Zone: `RouteStep` (um passo para as zonas), `RouteVolume = true` |
-| Pendulum | `Pivot`: Part `(2,2,2)` em `(at.X, T+length, at.Z)`, sem rotação (LookVector −Z ⇒ balança em X, atravessando a pista); `Bob`: Part `bob` com fundo em `T+1`; `Arm`: Part `(0.8, L, 0.8)` do centro do Pivot ao topo do Bob (`L = length - 1 - bob.Y`). Com `frame`: em `Geometry`, `DecoPendulumPost`×2 `(1.5, length+1, 1.5)` em `x = ±(W/2+2)` e `DecoPendulumBeam` `(W+6, 1.5, 1.5)` em `T+length+1.5`, sem colisão | `Type`, `Angle`, `Period`, `Phase` | — (não é rota) |
+| Pendulum | `Pivot`: Part `(2,2,2)` em `(at.X, T+length, at.Z)`, sem rotação (LookVector −Z ⇒ balança em X, atravessando a pista); `Bob`: Part `bob` com fundo em `T+1`; `Arm`: Part `(0.8, L, 0.8)` do centro do Pivot ao topo do Bob (`L = length - 1 - bob.Y`). Com `frame`: em `Geometry`, `DecoPendulumPost`×2 `1.5 × 1.5` em `x = ±(width/2+2)`, de `T+length+1` até 2 abaixo da superfície Kill (em `Void`, até `T-20`), e `DecoPendulumBeam` `(width+6, 1.5, 1.5)` em `T+length+1.5`, sem colisão | `Type`, `Angle`, `Period`, `Phase` | — (não é rota) |
 | PushWall | `Block`: Part `size`, centro `(side·(W/2 + size.X/2 + 0.5), T + 0.25 + size.Y/2, at.Z)` (recolhido fora da pista, 0,25 acima do piso para não arrastar), Material `decorMaterial`, cor `hazard` | `Type`, `Offset = (-side·reach, 0, 0)`, `OutSpeed`, `BackSpeed`, `Wait`, `HoldOut`, `Phase` | — |
-| Laser | `Beam`: Part `(span, 0.4, 0.4)` em `(at.X, T+height, at.Z)`, Material `Neon`, cor `hazard`, `CanCollide = CanQuery = CanTouch = false`; Blink: `DecoEmitter`×2 `(1.5,1.5,1.5)` nas pontas; Sweep: `DecoTrack`×2 `(0.5, 0.2, |offset|+1)` nas laterais marcando o curso | `Type`, `Mode`, `Period`, `OnFraction`, `Phase`, e `Offset` só em Sweep | — |
+| Laser | `Beam`: Part `(span, 0.4, 0.4)` em `(at.X, T+height, at.Z)`, Material `Neon`, cor `hazard`, `CanCollide = CanQuery = CanTouch = false`; Blink: `DecoEmitter`×2, colunas `(1.5, height+0.75, 1.5)` em pé na borda do piso (`x = ±(span/2-0.75)`); Sweep: `DecoTrack`×2 `(0.5, 0.2, |offset|+1)` em cima da borda do piso (`x = ±(span/2-0.25)`) marcando o curso | `Type`, `Mode`, `Period`, `OnFraction`, `Phase`, e `Offset` só em Sweep | — |
 
 Nenhum `Deco` toca peça que se move (o tronco gira; os `DecoAxle` ficam a 1 stud da ponta dele).
 Contagem de física (≤ 40): Pendulum, RollingLog, PushWall, RotatingDisc contam; Conveyor, Ice, Fan e
@@ -71,10 +77,13 @@ Laser não.
 ## 2. Mudanças no núcleo do maplib
 
 1. **Rampa sem `WedgePart`.** A orientação da cunha não dá para conferir aqui. A rampa passa a ser
-   uma `Part` inclinada: tamanho `(width, 1, sqrt(L² + rise²))`, `CFrame.new(x, T + rise/2 - 0.5/cos(a),
-   z0 + L/2) * CFrame.Angles(-a, 0, 0)` com `a = atan2(rise, L)`. Ganha o parâmetro `x`. Teste em Lune:
-   `PointToWorldSpace` do topo nas duas pontas dá `T` e `T + rise` (±0,05). Os pisos vizinhos encostam
-   nas pontas; a sobra de ±0,3 stud de encaixe é aceitável.
+   uma `Part` inclinada: tamanho `(width, 1, sqrt(L² + rise²))`, `CFrame.new(x, T + rise/2 - 0.5·cos(a),
+   z0 + L/2 + 0.5·sin(a)) * CFrame.Angles(-a, 0, 0)` com `a = atan2(rise, L)` (o centro desce meia
+   espessura na perpendicular da face). Ganha o parâmetro `x`. As arestas de cima ficam exatamente em
+   `(z0, T)` e `(z0+L, T+rise)`; só as arestas de baixo passam `sin(a)` das pontas, abaixo do topo, por
+   dentro da laje vizinha. Por isso a rampa encosta num checkpoint sem invadir os 14 studs acima dele
+   (sem degrauzinhos de folga). Testes: arestas exatas e nenhum canto acima do piso vizinho fora das
+   pontas. O validador arredonda os cantos ao milésimo (o `Vector3` do Lune é float32).
 2. **`Section:at(dz, dx)` em rampa** devolve a altura interpolada naquele `dz` (pêndulo sobre a rampa
    de gelo do mapa 4).
 3. **Andares (mapa 6 e 10):** nada de novo além de `fanLift` + `floor{rise}` e `trampolines` +
@@ -137,7 +146,7 @@ Largura 36. Order 3, TimeLimit 210, Difficulty 3, KillY -40, tema `Volcano` (`La
 | T4 | CP1 | 94..106 | `gap(2)`, `checkpoint{12}` | |
 | T5 | Rio de lava 1 | 106..136 | `shuttles{length 30, size 12, xs -12/0/12, speed 6, wait 1.5, phases 0/0.33/0.66}` | |
 | T6 | Margem | 136..148 | `floor{12}` | |
-| T7 | Caçambas | 148..196 | `floor{48}` + 2 `pendulum{dz 14/30, length 14, angle 40, period 3.5, phase 0/0.5}` | alcance ±13.3 |
+| T7 | Caçambas | 148..196 | `floor{48, width 28}` + 2 `pendulum{dz 14/30, width 28, length 14, angle 40, period 3.5, phase 0/0.5}` | ponte de 28: o Bob acerta até ~10,5 do eixo; sobra só a beirada |
 | T8 | CP2 | 199..211 | `gap(3)`, `checkpoint{12}` | |
 | T9 | Crosta | 211..251 | `vanishingTiles{rows 4, cols 4, tile 8, gapZ 2, gapX 2, period 4, slots 2, onFraction 0.65}` | |
 | T10 | Ilhota | 253..263 | `gap(2)`, `floor{10}` | |
@@ -145,7 +154,7 @@ Largura 36. Order 3, TimeLimit 210, Difficulty 3, KillY -40, tema `Volcano` (`La
 | T12 | CP3 | 305..317 | `gap(2)`, `checkpoint{12}` | |
 | T13 | Rio de lava 2 | 317..351 | `shuttles{length 34, size 12, xs -12/0/12, speed 7, wait 1.5, phases 0/0.5/0.25}` | |
 | T14 | Margem | 351..363 | `floor{12}` | |
-| T15 | Ponte das caçambas | 363..411 | `floor{48}` + 2 `pendulum{dz 14/30, length 14, angle 45, period 3, phase 0/0.5}` | |
+| T15 | Ponte das caçambas | 363..411 | `floor{48, width 28}` + 2 `pendulum{dz 14/30, width 28, length 14, angle 45, period 3, phase 0/0.5}` | ponte de 28 |
 | T16 | CP4 | 414..426 | `gap(3)`, `checkpoint{12}` | |
 | T17 | Último desabamento | 426..456 | `fallingTiles{rows 3, cols 4, tile 8, gapZ 2, gapX 2, delay 0.6, respawn 5}` | |
 | T18 | Chegada | 458..474 | `gap(2)`, `finish{16}` | |
@@ -158,8 +167,8 @@ Largura 36. Order 4, TimeLimit 240, Difficulty 3, KillY -40, tema `Glacier`. Mar
 | T0 | Largada | -14..14 | `startPad{48, 28}` | gate em z=14,5 |
 | T1 | Acampamento | 14..34 | `floor{20, width 48}` | |
 | T2 | Subida de neve | 34..50 | `ramp{16, rise 4}` | topo 4,5 |
-| T3 | Tobogã | 50..80 | `ice{30, rise -4, accel 12}` | rampa de gelo; topo 0,5 |
-| T4 | Lago com pêndulos | 80..116 | `ice{36, accel 12}` + 2 `pendulum{dz 12/26, length 14, angle 40, period 3, phase 0/0.5}` | sem freio: escolha a hora antes de entrar |
+| T3 | Tobogã | 50..80 | `ice{30, rise -4, accel 12, width 28}` | rampa de gelo; topo 0,5; já na largura do lago |
+| T4 | Lago com pêndulos | 80..116 | `ice{36, accel 12, width 28}` + 2 `pendulum{dz 12/26, width 28, length 14, angle 40, period 3, phase 0/0.5}` | sem freio: escolha a hora antes de entrar |
 | T5 | Parada | 116..128 | `floor{12}` | |
 | T6 | CP1 | 128..140 | `checkpoint{12}` | |
 | T7 | Gelo fino | 140..180 | `vanishingTiles{rows 4, cols 4, tile 8, gapZ 2, gapX 2, period 5, slots 2, onFraction 0.65}` | |
@@ -168,13 +177,13 @@ Largura 36. Order 4, TimeLimit 240, Difficulty 3, KillY -40, tema `Glacier`. Mar
 | T10 | Margem | 234..244 | `floor{10}` | |
 | T11 | CP2 | 244..256 | `checkpoint{12}` | |
 | T12 | Subida | 256..276 | `ramp{20, rise 5}` | topo 5,5 |
-| T13 | Descida vigiada | 276..312 | `ice{36, rise -5}` + `pendulum{dz 18, length 14, angle 45, period 3}` | |
+| T13 | Descida vigiada | 276..312 | `ice{36, rise -5, width 28}` + `pendulum{dz 18, width 28, length 14, angle 45, period 3}` | |
 | T14 | Planície | 312..332 | `ice{20}` | |
 | T15 | Parada | 332..344 | `floor{12}` | |
 | T16 | CP3 | 344..356 | `checkpoint{12}` | |
 | T17 | Ponte de gelo | 359..383 | `gap(3)`, `beams{count 5, beamWidth 3, length 24, spacing 8}` | neve, não gelo |
 | T18 | Patamar | 386..398 | `gap(3)`, `floor{12}` | |
-| T19 | Corredor gelado | 398..428 | `ice{30}` + 2 `pendulum{dz 8/22, length 14, angle 45, period 3, phase 0/0.5}` | |
+| T19 | Corredor gelado | 398..428 | `ice{30, width 28}` + 2 `pendulum{dz 8/22, width 28, length 14, angle 45, period 3, phase 0/0.5}` | |
 | T20 | Margem | 428..444 | `floor{16}` | |
 | T21 | CP4 | 444..456 | `checkpoint{12}` | |
 | T22 | Último gelo fino | 456..486 | `vanishingTiles{rows 3, cols 4, tile 8, gapZ 2, gapX 2, period 4, slots 3, onFraction 0.5}` | |
@@ -250,7 +259,7 @@ Largura 36. Order 7, TimeLimit 240, Difficulty 4, KillY -40, tema `Carnival`. Ma
 | T2 | Xícaras | 38..94 | `floor{56}` + `sweeper{dz 18, x -9, radius 9, speed 80}` + `sweeper{dz 38, x 9, radius 9, speed -80}` | ponta 12,6 |
 | T3 | CP1 | 97..109 | `gap(3)`, `checkpoint{12}` | |
 | T4 | Carrosséis | 111..165 | `gap(2)`, `discs{count 2, diameter 24, gap 3, speeds 30/-30}` + em cada disco `sweeper{at = centro do disco, radius 10, speed -60/60, lift 0.2}` | borda 6,3; ponta 10,5 |
-| T5 | Barco | 168..212 | `gap(3)`, `floor{44}` + `pendulum{dz 22, length 18, bob 6×6×6, angle 55, period 4}` | alcance ±17,5 |
+| T5 | Barco | 168..212 | `gap(3)`, `floor{44, width 32}` + `pendulum{dz 22, width 32, length 18, bob 6×6×6, angle 48, period 4}` | acerta até ~13,8 do eixo; sobra a beirada de 2,2 |
 | T6 | CP2 | 215..227 | `gap(3)`, `checkpoint{12}` | |
 | T7 | Rodas | 227..308 | `discs{count 3, diameter 24, gap 3, speeds 30/-40/30}` | |
 | T8 | Plataforma | 311..323 | `gap(3)`, `floor{12}` | |
@@ -296,7 +305,7 @@ Largura 32. Order 9, TimeLimit 270, Difficulty 4, KillY -40, tema `Castle`. Marc
 | T2 | Grades | 38..82 | `floor{44}` + 3 `press{dz 14, x -11/0/11, size 10×8×10, drop 8, period 2.5, phase 0/0.33/0.66}` | |
 | T3 | Alçapões | 82..104 | `vanishingTiles{rows 2, cols 3, tile 9, gapZ 2, gapX 2, period 4, slots 2, onFraction 0.65}` | |
 | T4 | CP1 | 106..118 | `gap(2)`, `checkpoint{12}` | |
-| T5 | Corredor dos machados | 118..206 | `floor{88}` + 5 `pendulum{dz 20/32/44/56/68, length 14, angle 50, period 2.5, phase 0/0.2/0.4/0.6/0.8}` | em sequência, fases em onda |
+| T5 | Corredor dos machados | 118..206 | `floor{88, width 24}` + 5 `pendulum{dz 20/32/44/56/68, width 24, length 14, angle 50, period 2.5, phase 0/0.2/0.4/0.6/0.8}` | em sequência, fases em onda |
 | T6 | CP2 | 209..221 | `gap(3)`, `checkpoint{12}` | |
 | T7 | Salão dos aríetes | 221..273 | `floor{52}` + 4 `pushWall{dz 11/23/35/47, side -1/1/-1/1, size 4×6×8, reach 18, outSpeed 22, backSpeed 6, wait 1.5, holdOut 0.5, phase 0/0.25/0.5/0.75}` | |
 | T8 | Alçapões 2 | 273..306 | `vanishingTiles{rows 3, cols 3, tile 9, gapZ 2, gapX 2, period 4.5, slots 3, onFraction 0.5}` | |
@@ -306,7 +315,7 @@ Largura 32. Order 9, TimeLimit 270, Difficulty 4, KillY -40, tema `Castle`. Marc
 | T12 | Descida | 384..404 | `ramp{20, rise -5}` | |
 | T13 | CP4 | 404..416 | `checkpoint{12}` | |
 | T14 | Ameias | 419..443 | `gap(3)`, `beams{count 4, beamWidth 3, length 24, spacing 8}` | |
-| T15 | Ponte dos machados | 446..502 | `gap(3)`, `floor{56}` + 3 `pendulum{dz 14/26/38, length 14, angle 55, period 2.5, phase 0/0.33/0.66}` | |
+| T15 | Ponte dos machados | 446..502 | `gap(3)`, `floor{56, width 26}` + 3 `pendulum{dz 14/26/38, width 26, length 14, angle 55, period 2.5, phase 0/0.33/0.66}` | |
 | T16 | CP5 | 505..517 | `gap(3)`, `checkpoint{12}` | |
 | T17 | Sala do trono | 517..550 | `vanishingTiles{rows 3, cols 3, tile 9, period 4, slots 3, onFraction 0.5}` | |
 | T18 | Chegada | 552..568 | `gap(2)`, `finish{16}` | |
@@ -330,13 +339,13 @@ Largura 40. Order 10, TimeLimit 360, Difficulty 5, KillY -40, tema `Finale`. Mar
 | T11 | Troncos | 259..286 | `logs{count 3, diameter 7, gap 1.5, speed 120}` | |
 | T12 | Patamar | 286..298 | `floor{12}` | |
 | T13 | CP3 | 298..310 | `checkpoint{12}` | |
-| T14 | Gelo e pêndulos | 310..358 | `ice{48}` + 2 `pendulum{dz 20/34, length 14, angle 45, period 3, phase 0/0.5}` | |
+| T14 | Gelo e pêndulos | 310..358 | `ice{48, width 24}` + 2 `pendulum{dz 20/34, width 24, length 14, angle 45, period 3, phase 0/0.5}` | |
 | T15 | Margem | 358..370 | `floor{12}` | |
 | T16 | Piso que some | 370..400 | `vanishingTiles{rows 3, cols 4, tile 8, period 4, slots 2, onFraction 0.65}` | |
 | T17 | CP4 | 402..414 | `gap(2)`, `checkpoint{12}` | |
 | T18 | Aríetes | 414..454 | `floor{40}` + 3 `pushWall{dz 12/23/34, side -1/1/-1, reach 22, ...}` | |
-| T19 | Carrosséis | 457..511 | `gap(3)`, `discs{count 2, diameter 24, gap 3, speeds 30/-30}` | sem varredor |
-| T20 | CP5 | 514..526 | `gap(3)`, `checkpoint{12}` | |
+| T19 | Carrosséis | 454..510 | `discs{count 2, diameter 24, gap 4, speeds 30/-30}` | sem varredor; vãos de 4 (antes, 6 até o 1º disco) |
+| T20 | CP5 | 514..526 | `gap(4)`, `checkpoint{12}` | |
 | T21 | Lasers | 526..566 | `floor{40}` + 2 `laser{dz 10/28, Blink, height 2.5, period 3, phase 0/0.5}` | |
 | T22 | Pula-pula | 566..580 | `floor{14}` + `trampolines{xs -14/0/14, size 8, power 90}` | |
 | T23 | Plataforma alta | 584..604 | `gap(4)`, `floor{20, rise 9}` | topo 9,5 |
@@ -381,7 +390,7 @@ rodada: a rodada B não toca em arquivo comum.
 Cada `tests/<nome>.spec.luau` confere: atributos do contrato (Order, TimeLimit, Difficulty, KillY,
 Gravity); `contract-check` vazio; `route-check` vazio; `Schema.validate` vazio em todo obstáculo;
 números da tabela abaixo; z de início/fim de cada checkpoint e da chegada iguais aos do §3; ≤ 1500
-peças; e uma asserção da mecânica marcante (ex.: Factory tem 5 `Conveyor` com 3 contra e 2 a favor;
+peças; e uma asserção da mecânica marcante (ex.: Factory tem 4 `Conveyor`, 2 contra e 2 a favor;
 Sky só alcança `topo 52,5` passando pelas zonas — retirar `RouteVolume` faz a rota falhar; Station
 falha a rota se `Gravity` for removido).
 
@@ -390,12 +399,15 @@ falha a rota se `Gravity` for removido).
 | Factory | -14..493 | 4 | 20 | 7 | 3 | 0,5 | 210 / 2 |
 | Volcano | -14..474 | 4 | 51 | 10 | 3 (barcos: 1) | 0,5 | 210 / 3 |
 | Glacier | -14..504 | 4 | 14 | 6 | 3 | 5,5 | 240 / 3 |
-| Temple | -14..496,5 | 4 | 22 | 17 | 4 (trampolim) | 13,5 | 240 / 3 |
-| Sky | -14..542 | 5 | 55 | 6 | 4 (trampolim) | 52,5 | 270 / 3 |
+| Temple | -14..496,5 | 4 | 22 | 17 | 5 (saída do trampolim) | 13,5 | 240 / 3 |
+| Sky | -14..542 | 5 | 55 | 6 | 5 (saída do trampolim) | 52,5 | 270 / 3 |
 | Carnival | -14..500 | 4 | 18 | 15 | 5 (para o 1º carrossel) | 9,5 | 240 / 4 |
 | Station | -14..604 | 5 | 16 | 8 | 8 | 0,5 | 270 / 4 |
 | Castle | -14..568 | 5 | 21 | 12 | 3 | 5,5 | 270 / 4 |
-| Finale | -14..779 | 7 | 55 | 15 | 4 (trampolim) | 33,5 | 360 / 5 |
+| Finale | -14..779 | 7 | 55 | 15 | 5 (saída do trampolim) | 33,5 | 360 / 5 |
+
+Depois de trampolim o maior vão é `gap + 1`: o pad fica 1 stud antes do fim do piso (como no Píer); é
+um pulo lançado, folgado. O Factory tem 4 esteiras (T4 e T13 a favor, T8 e T9 contra).
 
 O "maior vão" é o que `largestGap` deve mostrar; se o número sair diferente, a construção está fora da
 tabela do §3 — corrigir o mapa, não o teste.
@@ -417,7 +429,7 @@ passando. Revisão minha antes do teste do dono.
 - **Volcano:** 40 `Touched` de tábuas com 50 jogadores podem pesar no servidor → disparo por consulta de região a cada 0,1 s.
 - **Glacier:** o `LinearVelocity` do gelo pode travar o pulo ou "grudar" na rampa → plano B: sobrescrever só a velocidade horizontal a cada quadro.
 - **Temple:** tronco girando pode lançar para cima ou fazer o personagem tropeçar no cilindro → `speed` 60 ou trocar o cilindro por bloco largo com `AssemblyLinearVelocity` (esteira).
-- **Sky:** o personagem pode oscilar sem conseguir sair da corrente de ar no topo → `Strength` 30, ou zona 2 studs mais alta.
+- **Sky:** o personagem pode oscilar sem conseguir sair da corrente de ar no topo → `Strength` 30, ou zona 2 studs mais alta. (`Accel` é aceleração líquida: o cliente devolve a gravidade a cada passo, `Motion.fanVelocity`; sem isso, com 120 < 196, ninguém subia.)
 - **Carnival:** varredor ancorado sobre disco que gira pode arremessar quem fica preso entre o Hub e a borda → `lift` maior e Hub mais fino.
 - **Station:** gravidade 80 muda o pulo de todo mundo no lobby também (contrato §4); lasers que piscam a 3 s podem parecer injustos com latência → `OnFraction` 0,4.
 - **Castle:** cinco pêndulos com servo em sequência podem perder o sincronismo da onda → aceitável (o validador não depende da fase).

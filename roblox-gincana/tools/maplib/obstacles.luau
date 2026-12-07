@@ -490,13 +490,15 @@ function obstacles.install(Map: any)
 	end
 
 	-- Pêndulo: Pivot no alto, Arm e Bob; balança em X, atravessando a pista. Vai em `at`, não avança.
+	-- `width` = largura do trecho embaixo (padrão: a do mapa); vale para o alcance e para a moldura.
 	function Map:pendulum(o: any): any
 		assert(o.at, "pendulum precisa de at")
 		local length, angle = o.length or 14, o.angle or 45
 		local bob = o.bob or Vector3.new(4, 4, 4)
+		local width = o.width or self.width
 		assert(length >= bob.Y + 8, `pendulum: length {length} menor que bob.Y + 8 ({bob.Y + 8})`)
 		local lateral = (length - 1) * math.sin(math.rad(angle)) + bob.X / 2
-		assert(lateral <= self.width / 2 + 1e-9, `pendulum: alcance lateral {string.format("%.1f", lateral)} passa da meia pista ({self.width / 2})`)
+		assert(lateral <= width / 2 + 1e-9, `pendulum: alcance lateral {string.format("%.1f", lateral)} passa da meia pista ({width / 2})`)
 		local root = self:_obstacle("Pendulum", "F", {
 			Angle = angle,
 			Period = o.period or 3,
@@ -526,18 +528,23 @@ function obstacles.install(Map: any)
 			material = Enum.Material.Metal,
 		})
 		if o.frame ~= false then
+			-- Os postes ficam fora da borda do trecho: descem até abaixo da superfície de queda (como os
+			-- postes do piso), para não flutuar. No vazio (Void) não há onde apoiar: descem 20 studs.
+			local kill = self.theme.kill
+			local bottom = if kill.kind == "Void" then t - 20 else kill.top - 2
+			local top = t + length + 1
 			for _, side in { -1, 1 } do
 				self:part({
 					name = "DecoPendulumPost",
-					size = Vector3.new(1.5, length + 1, 1.5),
-					cframe = CFrame.new(o.at.X + side * (self.width / 2 + PENDULUM_FRAME_MARGIN), t + (length + 1) / 2, o.at.Z),
+					size = Vector3.new(1.5, top - bottom, 1.5),
+					cframe = CFrame.new(o.at.X + side * (width / 2 + PENDULUM_FRAME_MARGIN), (top + bottom) / 2, o.at.Z),
 					collide = false,
 					query = false,
 				})
 			end
 			self:part({
 				name = "DecoPendulumBeam",
-				size = Vector3.new(self.width + 6, 1.5, 1.5),
+				size = Vector3.new(width + 6, 1.5, 1.5),
 				cframe = CFrame.new(o.at.X, t + length + 1.5, o.at.Z),
 				collide = false,
 				query = false,
@@ -586,7 +593,9 @@ function obstacles.install(Map: any)
 			assert(offset ~= nil, "laser: o modo Sweep exige offset")
 			assert(offset.X == 0 and offset.Y == 0, "laser: o curso do Sweep é só em Z")
 		end
-		local span = o.span or self.width + 2
+		-- O feixe vai de borda a borda; com a margem de acerto do cliente (0,8) pega também quem anda
+		-- na beirada. Emissores e trilhos ficam em cima do piso, na borda: nada flutua fora da pista.
+		local span = o.span or self.width
 		local attributes: { [string]: any } = {
 			Mode = mode,
 			Period = o.period or 3,
@@ -611,8 +620,9 @@ function obstacles.install(Map: any)
 			if mode == "Blink" then
 				obstaclePart(self, root, {
 					name = "DecoEmitter",
-					size = Vector3.new(1.5, 1.5, 1.5),
-					cframe = CFrame.new(o.at.X + side * (span / 2 + 0.75), y, o.at.Z),
+					-- coluna do piso até 0,75 acima do feixe
+					size = Vector3.new(1.5, height + 0.75, 1.5),
+					cframe = CFrame.new(o.at.X + side * (span / 2 - 0.75), o.at.Y + (height + 0.75) / 2, o.at.Z),
 					color = self.theme.edge,
 					material = self.theme.decorMaterial,
 				})
@@ -620,7 +630,7 @@ function obstacles.install(Map: any)
 				obstaclePart(self, root, {
 					name = "DecoTrack",
 					size = Vector3.new(0.5, 0.2, math.abs(offset.Z) + 1),
-					cframe = CFrame.new(o.at.X + side * (span / 2), o.at.Y + 0.1, o.at.Z + offset.Z / 2),
+					cframe = CFrame.new(o.at.X + side * (span / 2 - 0.25), o.at.Y + 0.1, o.at.Z + offset.Z / 2),
 					color = self.theme.edge,
 					material = Enum.Material.SmoothPlastic,
 				})

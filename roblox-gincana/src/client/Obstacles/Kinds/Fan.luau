@@ -42,7 +42,8 @@ function Fan.start(ctx: Ctx)
 			return
 		end
 		local velocity = root.AssemblyLinearVelocity
-		local newY = Motion.approach(velocity.Y, strength, accel * dt)
+		-- Accel é líquida: fanVelocity devolve a gravidade que a física vai tirar neste passo.
+		local newY = Motion.fanVelocity(velocity.Y, strength, accel, workspace.Gravity, dt)
 		root.AssemblyLinearVelocity = Vector3.new(velocity.X, newY, velocity.Z)
 	end)
 

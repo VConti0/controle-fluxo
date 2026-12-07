@@ -119,9 +119,13 @@ local function render(map: any): string
 
 	local killTop: number? = nil
 	local killColor = "#3b9cdc"
+	local killName = "água"
+	-- nome da peça Kill do maplib: Water1, Lava1, Goo1...
+	local KILL_NAMES = { Water = "água", Lava = "lava", Goo = "lodo" }
 	for _, kill in kills do
 		killTop = math.max(killTop or -math.huge, aabbOf(kill).maxY)
 		killColor = hex(kill.Color)
+		killName = KILL_NAMES[(kill.Name:gsub("%d+$", ""))] or "zona de queda"
 	end
 
 	local xMin, xMax = bounds.minX - PAD, bounds.maxX + PAD
@@ -317,6 +321,32 @@ local function render(map: any): string
 					.. ` stroke="{BLUE}" stroke-width="1.2" stroke-dasharray="2 3"/>`
 			)
 		end
+		-- Curso da parede que empurra e varredura do laser: o retângulo deslocado por Offset (local à peça).
+		local kind = if item.root then item.root:GetAttribute("Type") else nil
+		local offset = if item.root then item.root:GetAttribute("Offset") else nil
+		if (kind == "PushWall" and item.part.Name == "Block") or (kind == "Laser" and item.part.Name == "Beam") then
+			if typeof(offset) == "Vector3" then
+				local d = item.part.CFrame:VectorToWorldSpace(offset)
+				add(
+					`<rect x="{n(sx(math.min(r.minZ, r.minZ + d.Z)))}" y="{n(tx(math.max(r.maxX, r.maxX + d.X)))}"`
+						.. ` width="{n(w + math.abs(d.Z) * scale)}" height="{n(h + math.abs(d.X) * scale)}"`
+						.. ` fill="{RED}" fill-opacity="0.08" stroke="{RED}" stroke-width="1.2" stroke-dasharray="6 4"/>`
+				)
+			end
+		end
+		-- Pêndulo: faixa em X que o Bob varre (de -Angle a +Angle), na largura do Bob em Z.
+		if kind == "Pendulum" and item.part.Name == "Bob" then
+			local pivot = item.root:FindFirstChild("Pivot")
+			local angle = item.root:GetAttribute("Angle")
+			if pivot and typeof(angle) == "number" then
+				local p, b = pivot.CFrame.Position, item.part.CFrame.Position
+				local lateral = (p.Y - b.Y) * math.sin(math.rad(angle)) + item.part.Size.X / 2
+				add(
+					`<rect x="{n(sx(r.minZ))}" y="{n(tx(p.X + lateral))}" width="{n(w)}" height="{n(2 * lateral * scale)}"`
+						.. ` fill="{RED}" fill-opacity="0.08" stroke="{RED}" stroke-width="1.2" stroke-dasharray="6 4"/>`
+				)
+			end
+		end
 		-- Varredor: círculo tracejado com o alcance da ponta do braço.
 		if item.root and item.root:GetAttribute("Type") == "Sweeper" and item.part.Name == "Arm" then
 			local hub = item.root:FindFirstChild("Hub")
@@ -382,7 +412,7 @@ local function render(map: any): string
 			`<rect x="{MARGIN_LEFT}" y="{n(sy(killTop))}" width="{n(viewWidth)}" height="{n(sy(yMin) - sy(killTop))}"`
 				.. ` fill="{killColor}" fill-opacity="0.35"/>`
 		)
-		text(MARGIN_LEFT + 6, sy(killTop) + 13, 11, `água (Kill) topo y={killTop}`, "start", "#0d4f78")
+		text(MARGIN_LEFT + 6, sy(killTop) + 13, 11, `{killName} (Kill) topo y={killTop}`, "start", "#0d4f78")
 	end
 	for y = math.ceil(yMin / 10) * 10, yMax, 10 do
 		add(`<line x1="{MARGIN_LEFT}" y1="{n(sy(y))}" x2="{n(MARGIN_LEFT + viewWidth)}" y2="{n(sy(y))}" stroke="#000" stroke-opacity="{if y == 0 then "0.35" else "0.08"}"/>`)
@@ -449,7 +479,7 @@ local function render(map: any): string
 	add(`<rect x="{lx + 420}" y="{ly - 12}" width="16" height="11" fill="none" stroke="{BLUE}" stroke-width="1.5" stroke-dasharray="4 2"/>`)
 	text(lx + 442, ly - 3, 11, "curso da plataforma móvel")
 	add(`<rect x="{lx + 620}" y="{ly - 12}" width="16" height="11" fill="none" stroke="{RED}" stroke-width="1.2" stroke-dasharray="4 2"/>`)
-	text(lx + 642, ly - 3, 11, "alcance do varredor / prensa baixada")
+	text(lx + 642, ly - 3, 11, "alcance dos perigos / prensa baixada")
 	add(`<rect x="{lx + 900}" y="{ly - 12}" width="16" height="11" fill="{killColor}" fill-opacity="0.4"/>`)
 	text(lx + 922, ly - 3, 11, "zona de queda (Kill)")
 	text(lx, ly + 18, 11, "CPn = checkpoint n | seta vermelha para cima = trampolim | escala: " .. n(scale) .. " px por stud | régua em studs", "start", "#444")

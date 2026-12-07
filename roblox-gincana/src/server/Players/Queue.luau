@@ -36,7 +36,7 @@ function Queue.set(player: Player, value: boolean)
 	if current == value then
 		return
 	end
-	queued[player] = if value then true else nil
+	queued[player] = if value then true else nil :: any
 	notify()
 end
 

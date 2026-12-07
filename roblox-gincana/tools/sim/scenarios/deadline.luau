@@ -71,10 +71,21 @@ return function()
 		h:equal(w:round("Racers"), 1, "um corredor na rodada 2")
 
 		-- O último corredor sai: a rodada tem de terminar e voltar a Waiting (fila vazia).
+		local dani = w:addPlayer("Dani", 104)
 		w:runFor(2)
+		local leftAt = w:now()
 		w:removePlayer(ana)
 		local t = h:waitPhase("Waiting", 30)
-		h:check(t < 15, "último corredor saiu: volta a Waiting sem esperar o prazo", string.format("%.1f s", t))
+		h:check(t < 2, "último corredor saiu: volta a Waiting na hora", string.format("%.1f s", t))
+		local phases = h:phasesSince(leftAt)
+		h:check(table.find(phases, "Results") == nil, "sem tela de resultado vazia depois que todos saíram", table.concat(phases, ","))
+		local resultsToDani = 0
+		for _, r in w.remoteLog do
+			if r.remote == "RaceResults" and r.player == "Dani" then
+				resultsToDani += 1
+			end
+		end
+		h:equal(resultsToDani, 0, "quem estava no lobby não recebe resultado sem linhas")
 		w:runFor(1)
 		local arena = w.workspaceRaw:FindFirstChild("Arena")
 		h:equal(arena and #arena:GetChildren(), 0, "mapa descarregado")

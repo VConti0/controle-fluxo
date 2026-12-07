@@ -83,13 +83,14 @@ local function setPhase(newPhase: string, endsAt: number)
 end
 
 local function createStateFolder(): Folder
-	local folder = ReplicatedStorage:FindFirstChild(State.ROUND_STATE_FOLDER)
-	if not folder or not folder:IsA("Folder") then
-		folder = Instance.new("Folder")
-		folder.Name = State.ROUND_STATE_FOLDER
-		folder.Parent = ReplicatedStorage
+	local existing = ReplicatedStorage:FindFirstChild(State.ROUND_STATE_FOLDER)
+	if existing and existing:IsA("Folder") then
+		return existing
 	end
-	return folder :: Folder
+	local folder = Instance.new("Folder")
+	folder.Name = State.ROUND_STATE_FOLDER
+	folder.Parent = ReplicatedStorage
+	return folder
 end
 
 local function publishVariant(variant: Variants.Variant)
@@ -409,6 +410,12 @@ local function runRacing(s: RoundSession, info: MapLoader.MapInfo)
 		task.wait(POLL_SECONDS)
 	end
 
+	-- Todos saíram do servidor: não há a quem mostrar resultado (seria um painel vazio de 10 s para o
+	-- lobby). A limpeza roda em seguida e o ciclo volta a Waiting ou ao próximo Intermission.
+	if #s.racers == 0 then
+		RaceTracker.stop()
+		return
+	end
 	runResults(s, info, race)
 end
 

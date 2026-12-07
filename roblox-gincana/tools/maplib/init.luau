@@ -247,10 +247,15 @@ end
 -- Peça inclinada de uma rampa (seção 2.1 do projeto dos mapas): tamanho e CFrame de uma Part de
 -- espessura 1 cujo topo vai de `topStart` (em z0) a `topStart + rise` (em z0 + length). Não usa
 -- WedgePart porque a orientação da cunha não dá para conferir fora do Studio.
+-- As duas arestas da face de cima ficam EXATAMENTE em (z0, topStart) e (z0 + length, topStart + rise):
+-- o centro desce meia espessura na perpendicular da face (não na vertical). Assim nada da peça passa
+-- por cima do piso vizinho nem além das pontas acima dele; só as arestas de baixo avançam sin(a)
+-- stud, abaixo do topo, por dentro da laje vizinha (ou no vão).
 function Map:_slope(x: number, topStart: number, rise: number, z0: number, length: number, width: number): (any, any)
 	local a = math.atan2(rise, length)
 	local size = Vector3.new(width, 1, math.sqrt(length * length + rise * rise))
-	local cframe = CFrame.new(x, topStart + rise / 2 - 0.5 / math.cos(a), z0 + length / 2) * CFrame.Angles(-a, 0, 0)
+	local center = Vector3.new(x, topStart + rise / 2 - 0.5 * math.cos(a), z0 + length / 2 + 0.5 * math.sin(a))
+	local cframe = CFrame.new(center) * CFrame.Angles(-a, 0, 0)
 	return size, cframe
 end
 

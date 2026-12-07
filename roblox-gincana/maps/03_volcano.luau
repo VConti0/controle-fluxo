@@ -40,10 +40,12 @@ return function(): any
 	-- T6 Margem (136..148)
 	m:floor({ length = 12 })
 
-	-- T7 Caçambas (148..196): dois pêndulos; alcance de 13,3 studs, longe do CP2.
-	local bridge1 = m:floor({ length = 48 })
+	-- T7 Caçambas (148..196): ponte de 28 e dois pêndulos. O Bob só acerta quem está em pé até uns
+	-- 10,5 studs do eixo (mais longe ele já passa acima da cabeça); numa ponte de 36 sobrariam faixas
+	-- livres de 7 studs nas bordas. Com 28 sobra só a beirada, rente à lava.
+	local bridge1 = m:floor({ length = 48, width = 28 })
 	for i, dz in { 14, 30 } do
-		m:pendulum({ at = bridge1:at(dz), length = 14, angle = 40, period = 3.5, phase = ({ 0, 0.5 })[i] })
+		m:pendulum({ at = bridge1:at(dz), width = 28, length = 14, angle = 40, period = 3.5, phase = ({ 0, 0.5 })[i] })
 	end
 
 	-- T8 CP2 (199..211)
@@ -71,9 +73,9 @@ return function(): any
 	m:floor({ length = 12 })
 
 	-- T15 Ponte das caçambas (363..411)
-	local bridge2 = m:floor({ length = 48 })
+	local bridge2 = m:floor({ length = 48, width = 28 })
 	for i, dz in { 14, 30 } do
-		m:pendulum({ at = bridge2:at(dz), length = 14, angle = 45, period = 3, phase = ({ 0, 0.5 })[i] })
+		m:pendulum({ at = bridge2:at(dz), width = 28, length = 14, angle = 45, period = 3, phase = ({ 0, 0.5 })[i] })
 	end
 
 	-- T16 CP4 (414..426)

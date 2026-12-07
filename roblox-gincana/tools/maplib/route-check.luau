@@ -23,6 +23,13 @@ local EPS = 1e-6
 
 type Rect = { minX: number, maxX: number, minZ: number, maxZ: number, minY: number, maxY: number }
 
+-- O Vector3 do Lune é float32: a 400 studs da origem o canto de uma peça girada sai com erro de
+-- ~3e-5 (413,00003 em vez de 413). Os mapas são medidos em milésimos de stud, então os cantos são
+-- arredondados ao milésimo antes de comparar.
+local function snap(v: number): number
+	return math.round(v * 1000) / 1000
+end
+
 -- Caixa alinhada aos eixos (no mundo) de uma peça, mesmo girada.
 local function aabbOf(part: any): Rect
 	local cf, size = part.CFrame, part.Size
@@ -31,9 +38,10 @@ local function aabbOf(part: any): Rect
 		for sy = -1, 1, 2 do
 			for sz = -1, 1, 2 do
 				local p = cf:PointToWorldSpace(Vector3.new(sx * size.X / 2, sy * size.Y / 2, sz * size.Z / 2))
-				r.minX, r.maxX = math.min(r.minX, p.X), math.max(r.maxX, p.X)
-				r.minY, r.maxY = math.min(r.minY, p.Y), math.max(r.maxY, p.Y)
-				r.minZ, r.maxZ = math.min(r.minZ, p.Z), math.max(r.maxZ, p.Z)
+				local x, y, z = snap(p.X), snap(p.Y), snap(p.Z)
+				r.minX, r.maxX = math.min(r.minX, x), math.max(r.maxX, x)
+				r.minY, r.maxY = math.min(r.minY, y), math.max(r.maxY, y)
+				r.minZ, r.maxZ = math.min(r.minZ, z), math.max(r.maxZ, z)
 			end
 		end
 	end

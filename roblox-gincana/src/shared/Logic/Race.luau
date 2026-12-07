@@ -158,7 +158,8 @@ local function evaluate(race: Race, entry: Entry)
 	if entry.finished then
 		return
 	end
-	local finishTime = race.finishRule(entry.members)
+	-- Cast: Member tem mais campos que a regra lê; tabelas são invariantes para o verificador.
+	local finishTime = race.finishRule(entry.members :: any)
 	if finishTime ~= nil then
 		entry.finished = true
 		entry.finishTime = finishTime

@@ -15,6 +15,7 @@ local CLICK_COOLDOWN = 0.6
 
 function QueueButton.new(gui: ScreenGui, ctx: Theme.Context): Theme.Part
 	local P = State.PlayerAttr
+	local Phase = State.Phase
 
 	local button = Theme.button(gui, "QueueButton", "Entrar na gincana", Theme.GREEN)
 	-- Meio da borda esquerda: o canto inferior esquerdo é do direcional do celular e o
@@ -56,9 +57,12 @@ function QueueButton.new(gui: ScreenGui, ctx: Theme.Context): Theme.Part
 		update = function(_now: number)
 			local queued = ctx.meBool(P.Queued, false)
 			local inRace = ctx.meBool(P.InRace, false)
+			local phase = ctx.phase()
+			local midRound = phase == Phase.Loading or phase == Phase.Countdown or phase == Phase.Racing
 			-- Quem não está na pista sempre pode entrar ou sair da fila (inclusive quem entrou na fila
-			-- no meio da rodada e desistiu); quem corre não vê o botão.
-			local show = not ctx.flags.resultsOpen and not inRace
+			-- no meio da rodada e desistiu); quem corre não vê o botão até a corrida acabar (no Results,
+			-- depois de fechar o painel, já pode sair da fila).
+			local show = not ctx.flags.resultsOpen and not (inRace and midRound)
 			Theme.setVisible(button, show)
 			if not show then
 				return

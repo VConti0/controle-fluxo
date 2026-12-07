@@ -117,7 +117,7 @@ end
 -- Só escreve se mudou: evita refazer o layout do texto a cada quadro.
 function Theme.setText(label: TextLabel | TextButton, text: string)
 	if label.Text ~= text then
-		label.Text = text
+		(label :: any).Text = text
 	end
 end
 

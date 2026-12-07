@@ -171,8 +171,9 @@ tests["mecanica marcante: 5 machados em onda (fases 0,2 de diferenca) e 4 ariete
 	end
 end
 
-tests["a torre sobe 5 e desce 5 por duas rampas, com folga de 0,15 do checkpoint"] = function()
+tests["a torre sobe 5 e desce 5 por duas rampas de 20 que encostam nos checkpoints"] = function()
 	local map = buildCastle()
+	local roblox = require("@lune/roblox")
 	local ramps = {}
 	for _, inst in map.Geometry:GetChildren() do
 		if inst:GetAttribute("RouteRamp") then
@@ -183,10 +184,18 @@ tests["a torre sobe 5 e desce 5 por duas rampas, com folga de 0,15 do checkpoint
 	table.sort(ramps, function(x, y)
 		return x.CFrame.Position.Z < y.CFrame.Position.Z
 	end)
-	-- rampa 1: gap 0,15 depois do CP3 (320) e 19,85 de comprimento; rampa 2: de 384 a 403,85
-	assert(math.abs(ramps[1].CFrame.Position.Z - (320.15 + 19.85 / 2)) < 1e-3, "z da rampa 1")
-	assert(math.abs(ramps[2].CFrame.Position.Z - (384 + 19.85 / 2)) < 1e-3, "z da rampa 2")
-	-- sem a folga o validador reprova a rampa por invadir a área do checkpoint
+	-- arestas da face de cima exatamente nas pontas: (320, 0,5)-(340, 5,5) e (384, 5,5)-(404, 0,5)
+	local expected = { { 320, 0.5, 340, 5.5 }, { 384, 5.5, 404, 0.5 } }
+	for i, ramp in ramps do
+		local e = expected[i]
+		local back = ramp.CFrame:PointToWorldSpace(roblox.Vector3.new(0, 0.5, -ramp.Size.Z / 2))
+		local front = ramp.CFrame:PointToWorldSpace(roblox.Vector3.new(0, 0.5, ramp.Size.Z / 2))
+		-- Vector3 do Lune é float32: tolerância de milésimo
+		for k, got in { back.Z, back.Y, front.Z, front.Y } do
+			assert(math.abs(got - e[k]) < 1e-3, `rampa {i}, coordenada {k}: esperava {e[k]}, veio {got}`)
+		end
+	end
+	-- encostada nos checkpoints sem folga, e o validador aceita
 	assert(#routeCheck(map) == 0)
 end
 

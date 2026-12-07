@@ -10,13 +10,15 @@ local Remotes = {}
 
 -- Servidor: cria a pasta e um RemoteEvent por nome. Pode ser chamada mais de uma vez.
 function Remotes.initServer()
-	local folder = ReplicatedStorage:FindFirstChild(State.REMOTES_FOLDER)
+	local folder: Instance? = ReplicatedStorage:FindFirstChild(State.REMOTES_FOLDER)
 	if not folder then
-		folder = Instance.new("Folder")
-		folder.Name = State.REMOTES_FOLDER
-		folder.Parent = ReplicatedStorage
+		local created = Instance.new("Folder")
+		created.Name = State.REMOTES_FOLDER
+		created.Parent = ReplicatedStorage
+		folder = created
 	end
-	for _, name in State.Remote do
+	assert(folder)
+	for _, name in State.Remote :: { [string]: string } do
 		if not folder:FindFirstChild(name) then
 			local remote = Instance.new("RemoteEvent")
 			remote.Name = name

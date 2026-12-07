@@ -14,10 +14,12 @@ local initialized = false
 local function ensureStats(player: Player)
 	local stats = player:FindFirstChild("leaderstats")
 	if not stats then
-		stats = Instance.new("Folder")
-		stats.Name = "leaderstats"
-		stats.Parent = player
+		local created = Instance.new("Folder")
+		created.Name = "leaderstats"
+		created.Parent = player
+		stats = created
 	end
+	assert(stats)
 	for _, name in { POINTS_NAME, WINS_NAME } do
 		if not stats:FindFirstChild(name) then
 			local value = Instance.new("IntValue")

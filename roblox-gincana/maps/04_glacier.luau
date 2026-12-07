@@ -26,12 +26,15 @@ return function(): any
 	m:ramp({ length = 16, rise = 4 })
 
 	-- T3 Tobogã (50..80): rampa de gelo que desce; topo 0,5.
-	m:ice({ length = 30, rise = -4, accel = 12 })
+	-- Já com a largura do lago (28): no gelo não dá para desviar a tempo de uma borda que estreita.
+	m:ice({ length = 30, rise = -4, accel = 12, width = 28 })
 
 	-- T4 Lago com pêndulos (80..116): sem freio, escolha a hora antes de entrar.
-	local lake = m:ice({ length = 36, accel = 12 })
+	-- Trechos com pêndulo têm 28 de largura: o Bob só acerta até uns 10,5 do eixo, e numa pista de 36
+	-- sobrariam faixas livres de 7 nas bordas.
+	local lake = m:ice({ length = 36, accel = 12, width = 28 })
 	for i, dz in { 12, 26 } do
-		m:pendulum({ at = lake:at(dz), length = 14, angle = 40, period = 3, phase = ({ 0, 0.5 })[i] })
+		m:pendulum({ at = lake:at(dz), width = 28, length = 14, angle = 40, period = 3, phase = ({ 0, 0.5 })[i] })
 	end
 
 	-- T5 Parada (116..128)
@@ -57,14 +60,12 @@ return function(): any
 	-- T11 CP2 (244..256)
 	m:checkpoint({ length = 12 })
 
-	-- T12 Subida (256..276): topo 5,5. A caixa da rampa inclinada avança 0,12 studs além das pontas;
-	-- 0,25 de folga depois do CP2 (rampa de 19,75) a mantém fora dos 14 studs acima dele.
-	m:gap(0.25)
-	m:ramp({ length = 19.75, rise = 5 })
+	-- T12 Subida (256..276): topo 5,5.
+	m:ramp({ length = 20, rise = 5 })
 
 	-- T13 Descida vigiada (276..312)
-	local slide = m:ice({ length = 36, rise = -5 })
-	m:pendulum({ at = slide:at(18), length = 14, angle = 45, period = 3 })
+	local slide = m:ice({ length = 36, rise = -5, width = 28 })
+	m:pendulum({ at = slide:at(18), width = 28, length = 14, angle = 45, period = 3 })
 
 	-- T14 Planície (312..332)
 	m:ice({ length = 20 })
@@ -84,9 +85,9 @@ return function(): any
 	m:floor({ length = 12 })
 
 	-- T19 Corredor gelado (398..428)
-	local corridor = m:ice({ length = 30 })
+	local corridor = m:ice({ length = 30, width = 28 })
 	for i, dz in { 8, 22 } do
-		m:pendulum({ at = corridor:at(dz), length = 14, angle = 45, period = 3, phase = ({ 0, 0.5 })[i] })
+		m:pendulum({ at = corridor:at(dz), width = 28, length = 14, angle = 45, period = 3, phase = ({ 0, 0.5 })[i] })
 	end
 
 	-- T20 Margem (428..444)

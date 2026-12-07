@@ -49,7 +49,7 @@ local function getObstacles(): any
 		return obstaclesApi
 	end
 	obstaclesLoaded = true
-	local server = script.Parent.Parent
+	local server = (script.Parent :: Instance).Parent :: Instance
 	local module = server:FindFirstChild("Obstacles")
 	if module and module:IsA("ModuleScript") then
 		local ok, result = pcall(require, module)

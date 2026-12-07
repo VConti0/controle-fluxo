@@ -1110,6 +1110,30 @@ function World:_impl()
 	end, function(_, raw, value)
 		raw.AssemblyAngularVelocity = value
 	end)
+	-- Massa: volume x densidade (Plastic 0,7 ou CustomPhysicalProperties). Num personagem, a soma das
+	-- peças do modelo (a montagem inteira); fora dele, só a peça.
+	local function partMass(raw)
+		local size = raw.Size
+		local custom = raw.CustomPhysicalProperties
+		local density = if custom then custom.Density else 0.7
+		return size.X * size.Y * size.Z * density
+	end
+	prop("BasePart", "AssemblyMass", function(_, raw)
+		if raw.Anchored then
+			return math.huge
+		end
+		local model = raw.Parent
+		if model and model:IsA("Model") and model:FindFirstChildOfClass("Humanoid") then
+			local total = 0
+			for _, d in model:GetDescendants() do
+				if d:IsA("BasePart") and not d.Massless then
+					total += partMass(d)
+				end
+			end
+			return total
+		end
+		return partMass(raw)
+	end, nil)
 	method("BasePart", "SetNetworkOwner", function(raw, player)
 		requireSide(world, "server", "SetNetworkOwner")
 		if raw.Anchored then
@@ -1516,7 +1540,6 @@ end
 function World:spawnCharacter(playerRaw)
 	local old = playerRaw.Character
 	if old then
-		local ps = self.data[self.playersRaw]
 		local sig = self:_data(playerRaw).signals.CharacterRemoving
 		if sig then
 			Signal.fire(sig, nil, self:wrap(old))
@@ -2029,7 +2052,9 @@ function World:runAs(side, fn)
 	local results
 	local failure
 	local co = self.sched:create(side, function()
-		local packed = table.pack(xpcall(fn, debug.traceback, function(target)
+		local packed = table.pack(xpcall(fn, function(e)
+			return debug.traceback(tostring(e), 2)
+		end, function(target)
 			return self:_require(target, side)
 		end))
 		if packed[1] then

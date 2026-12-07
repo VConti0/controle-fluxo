@@ -202,6 +202,31 @@ tests["approach2: limita pelo comprimento do vetor"] = function()
 	assert(near(x, 6) and near(z, 8), `{x}, {z}`)
 end
 
+tests["fanVelocity: sobe com Accel menor que a gravidade e para em Strength"] = function()
+	-- Simula o laço do cliente: grava a velocidade, depois a física tira g*dt.
+	local g, dt = 196.2, 1 / 60
+	local vy, height = 0, 0
+	for _ = 1, 60 do
+		local set = Motion.fanVelocity(vy, 40, 120, g, dt)
+		height += set * dt
+		vy = set - g * dt
+	end
+	assert(near(vy, 40, 1e-6), `velocidade depois de 1 s: {vy}`)
+	assert(height > 25, `subiu só {height} em 1 s`)
+	-- sem compensação (gravidade 0 na conta) o personagem cairia
+	vy = 0
+	for _ = 1, 60 do
+		vy = Motion.fanVelocity(vy, 40, 120, 0, dt) - g * dt
+	end
+	assert(vy < 0, "a conta sem gravidade não sustenta")
+	-- entrando rápido de cima para baixo: freia com Accel líquida
+	vy = -30
+	local set = Motion.fanVelocity(vy, 40, 120, g, dt)
+	assert(near(set - g * dt, -30 + 120 * dt, 1e-9))
+	-- gravidade baixa (Station): a mesma aceleração líquida
+	assert(near(Motion.fanVelocity(0, 40, 120, 80, dt) - 80 * dt, 2, 1e-9))
+end
+
 tests["pendulumAngularSpeed: rad/s, 10% de folga"] = function()
 	-- Angle 55, Period 3: 110 graus em 1.5 s = 73.33 graus/s = 1.2799 rad/s; x1.1
 	local expected = math.rad(110) / 1.5 * 1.1

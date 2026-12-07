@@ -53,6 +53,8 @@ return function()
 		local obstaclesModule = w:wrap(w.gameRaw:GetService("ServerScriptService").Server.Obstacles)
 
 		-- start/stop direto em cada mapa (fora da rodada), para conferir que stop desfaz o que start fez.
+		local probes = {}
+		local iceLeft = true
 		local maps = w.gameRaw:GetService("ServerStorage").Maps:GetChildren()
 		table.sort(maps, function(a, b)
 			return a.Name < b.Name
@@ -69,7 +71,43 @@ return function()
 				w:wrap(clone):SetAttribute("RoundStart", w.game.Workspace:GetServerTimeNow())
 				api.start(w:wrap(clone))
 			end)
-			w:runFor(3)
+			w:runFor(1)
+			-- Obstáculos de cliente com o personagem posicionado em cada um (fora da corrida a queda
+			-- não vale, mas o passo roda inteiro).
+			for _, obstacle in clone:GetDescendants() do
+				local kind = obstacle:GetAttribute("Type")
+				local key = ({ Ice = "Surface", Fan = "Zone", Laser = "Beam", Trampoline = "Pad" })[kind]
+				local part = key and obstacle:FindFirstChild(key)
+				if part then
+					local root = w:rootOf(ana)
+					local above = if kind == "Fan" or kind == "Laser" then 0 else part.Size.Y / 2 + 3
+					w:teleport(ana, (part.CFrame * h.CFrame.new(0, above, 0)).Position)
+					root.AssemblyLinearVelocity = h.Vector3.zero
+					local humanoid = w:unwrap(ana).Character:FindFirstChildOfClass("Humanoid")
+					humanoid.MoveDirection = h.Vector3.new(0, 0, 1)
+					w:runFor(0.3)
+					local effect
+					if kind == "Ice" then
+						effect = root:FindFirstChild("IceVelocity") ~= nil
+					elseif kind == "Fan" or kind == "Trampoline" then
+						effect = root.AssemblyLinearVelocity.Y > 1
+					else
+						effect = true
+					end
+					probes[kind] = probes[kind] or { total = 0, ok = 0 }
+					probes[kind].total += 1
+					if effect then
+						probes[kind].ok += 1
+					end
+					humanoid.MoveDirection = h.Vector3.zero
+					w:teleport(ana, h.Vector3.new(0, 3.5, 0))
+					w:runFor(0.1)
+					if kind == "Ice" and root:FindFirstChild("IceVelocity") then
+						iceLeft = false
+					end
+				end
+			end
+			w:runFor(1)
 			local during = census(clone)
 			local released = {}
 			for _, d in clone:GetDescendants() do
@@ -96,6 +134,15 @@ return function()
 			h:check(restored, `{template.Name}: peças soltas pela física voltam ancoradas à pose original`, bad)
 			w:_destroy(clone)
 		end
+
+		local probeText = {}
+		for kind, p in probes do
+			table.insert(probeText, `{kind} {p.ok}/{p.total}`)
+			h:check(p.ok == p.total, `{kind}: efeito no personagem em todos os exemplares`, `{p.ok}/{p.total}`)
+		end
+		table.sort(probeText)
+		h:note("tipos de cliente com o personagem em cima: " .. table.concat(probeText, ", "))
+		h:check(iceLeft, "gelo: o LinearVelocity sai do personagem ao deixar o gelo")
 
 		-- Rodada de verdade no Píer.
 		h:joinQueue(ana)
@@ -156,8 +203,15 @@ return function()
 		w:runFor(0.1)
 		h:check(type(tileRoot:GetAttribute("TriggeredAt")) == "number", "tábua: TriggeredAt gravado pelo servidor ao pisar")
 		local originalY = tile.CFrame.Position.Y
-		w:runFor(0.4)
-		local shaking = math.abs(tile.CFrame.Position.X - (map.PrimaryPart.CFrame * h.CFrame.new(5, 0, 283)).Position.X) > 1e-3
+		local restX = (map.PrimaryPart.CFrame * h.CFrame.new(5, 0, 283)).Position.X
+		local shaking = false
+		for _ = 1, 20 do
+			w:runFor(1 / 60)
+			if math.abs(tile.CFrame.Position.X - restX) > 0.02 then
+				shaking = true
+			end
+		end
+		w:runFor(0.07)
 		h:check(shaking, "tábua treme no cliente antes de cair")
 		w:runFor(0.7)
 		h:check(tile.CanCollide == false, "tábua sem colisão depois do atraso (0,8 s)")
@@ -209,10 +263,11 @@ return function()
 		w:runFor(0.6)
 		h:equal(#w.humanoidStates, before, "subindo (vel. Y > 1) não salta de novo")
 
-		-- Fim da rodada: tudo do mapa sai com ele.
+		-- Fim da rodada: a Ana chega (encurta a rodada) e tudo do mapa sai com ele.
 		w:runFor(1)
 		local arenaWarns = #w:logsOf("warn")
-		h:waitPhase("Results", 200)
+		h:walkMap(ana, Pier.toFinish)
+		h:waitPhase("Results", 5)
 		h:waitPhase("Intermission", 12)
 		w:runFor(0.5)
 		h:equal(#w:logsOf("warn"), arenaWarns, "descarga do mapa sem avisos")

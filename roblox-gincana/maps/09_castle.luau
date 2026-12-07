@@ -46,9 +46,10 @@ return function(): any
 	m:checkpoint({ length = 12 })
 
 	-- T5 Corredor dos machados (118..206): cinco pêndulos em onda.
-	local axes = m:floor({ length = 88 })
+	-- Corredor de 24: o machado acerta até uns 10,5 do eixo e não deixa faixa livre nas bordas.
+	local axes = m:floor({ length = 88, width = 24 })
 	for i, dz in { 20, 32, 44, 56, 68 } do
-		m:pendulum({ at = axes:at(dz), length = 14, angle = 50, period = 2.5, phase = ({ 0, 0.2, 0.4, 0.6, 0.8 })[i] })
+		m:pendulum({ at = axes:at(dz), width = 24, length = 14, angle = 50, period = 2.5, phase = ({ 0, 0.2, 0.4, 0.6, 0.8 })[i] })
 	end
 
 	-- T6 CP2 (209..221)
@@ -78,11 +79,8 @@ return function(): any
 	m:gap(2)
 	m:checkpoint({ length = 12 })
 
-	-- T10 Escada da torre (320..340). A caixa de colisão da rampa inclinada, no validador, passa
-	-- 0,12 da ponta e invadiria a área do checkpoint: 0,15 de folga na ponta baixa e a rampa 0,15
-	-- mais curta mantêm os z da tabela.
-	m:gap(0.15)
-	m:ramp({ length = 19.85, rise = 5 })
+	-- T10 Escada da torre (320..340): topo 5,5.
+	m:ramp({ length = 20, rise = 5 })
 
 	-- T11 Grades da torre (340..384)
 	local tower = m:floor({ length = 44 })
@@ -90,9 +88,8 @@ return function(): any
 		m:press({ at = tower:at(22, x), size = Vector3.new(10, 8, 10), period = 2.5 })
 	end
 
-	-- T12 Descida (384..404): a mesma folga de 0,15, agora antes do checkpoint.
-	m:ramp({ length = 19.85, rise = -5 })
-	m:gap(0.15)
+	-- T12 Descida (384..404)
+	m:ramp({ length = 20, rise = -5 })
 
 	-- T13 CP4 (404..416)
 	m:checkpoint({ length = 12 })
@@ -103,9 +100,9 @@ return function(): any
 
 	-- T15 Ponte dos machados (446..502)
 	m:gap(3)
-	local bridge = m:floor({ length = 56 })
+	local bridge = m:floor({ length = 56, width = 26 })
 	for i, dz in { 14, 26, 38 } do
-		m:pendulum({ at = bridge:at(dz), length = 14, angle = 55, period = 2.5, phase = ({ 0, 0.33, 0.66 })[i] })
+		m:pendulum({ at = bridge:at(dz), width = 26, length = 14, angle = 55, period = 2.5, phase = ({ 0, 0.33, 0.66 })[i] })
 	end
 
 	-- T16 CP5 (505..517)

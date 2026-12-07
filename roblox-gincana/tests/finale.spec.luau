@@ -113,10 +113,10 @@ tests["menos de 1500 pecas"] = function()
 	assert(parts <= 1500 and parts > 50, `{parts} peças`)
 end
 
-tests["maior vao 6, maior subida 8 e topo mais alto 33.5"] = function()
+tests["maior vao 5 (saida do trampolim), maior subida 8 e topo mais alto 33.5"] = function()
 	local map = buildFinale()
 	local gap, _, rise = routeCheck.largestGap(map)
-	near(gap, 6, "maior vão")
+	near(gap, 5, "maior vão")
 	near(rise, 8, "maior subida")
 	near(routeCheck.highestTop(map), 33.5, "topo mais alto")
 end
@@ -214,11 +214,21 @@ tests["esteira de entrada a favor (8), tronco a 120 e carrosseis sem varredor"] 
 	assert(sweepers == 2)
 end
 
-tests["o vao ate o primeiro carrossel e 6, dentro do limite de 6,5 do validador"] = function()
+tests["carrosseis com vao de 4 ate, entre e depois deles, e o CP5 no mesmo z"] = function()
 	local map = buildFinale()
 	assert(#routeCheck(map) == 0)
-	local gap = routeCheck.largestGap(map)
-	near(gap, 6, "maior vão")
+	local zs = {}
+	for _, root in map.Obstacles:GetChildren() do
+		if root:GetAttribute("Type") == "RotatingDisc" then
+			table.insert(zs, root.Disc.CFrame.Position.Z)
+		end
+	end
+	table.sort(zs)
+	assert(#zs == 2)
+	-- aríetes terminam em 454: 4 + disco (458..482) + 4 + disco (486..510) + 4 = CP5 em 514
+	near(zs[1], 470, "centro do 1º disco")
+	near(zs[2], 498, "centro do 2º disco")
+	near(map.Checkpoints.Checkpoint5.CFrame.Position.Z - 6, 514, "início do CP5")
 end
 
 return tests

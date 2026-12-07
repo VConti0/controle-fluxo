@@ -47,10 +47,11 @@ return function(): any
 	local carousels = m:discs({ count = 2, diameter = 24, gap = 3, speeds = { 30, -30 } })
 	sweepDiscs(carousels, 10, { -60, 60 })
 
-	-- T5 Barco (168..212): pêndulo gigante, alcance de 17,5.
+	-- T5 Barco (168..212): pêndulo gigante numa passarela de 32. O Bob de 6 só acerta quem está em pé
+	-- até uns 13,8 do eixo (mais alto ele passa por cima); com 32 não sobra faixa livre nas bordas.
 	m:gap(3)
-	local boat = m:floor({ length = 44 })
-	m:pendulum({ at = boat:at(22), length = 18, bob = Vector3.new(6, 6, 6), angle = 55, period = 4 })
+	local boat = m:floor({ length = 44, width = 32 })
+	m:pendulum({ at = boat:at(22), width = 32, length = 18, bob = Vector3.new(6, 6, 6), angle = 48, period = 4 })
 
 	-- T6 CP2 (215..227)
 	m:gap(3)
@@ -75,10 +76,8 @@ return function(): any
 	local mountain = m:floor({ length = 40, rise = 9 })
 	m:sweeper({ at = mountain:at(20), radius = 16, speed = 60 })
 
-	-- T12 Descida (393..413): a caixa da rampa avança 0,2 studs além das pontas; rampa de 19,6 e 0,4
-	-- de folga antes do CP4 a mantêm fora dos 14 studs acima dele.
-	m:ramp({ length = 19.6, rise = -9 })
-	m:gap(0.4)
+	-- T12 Descida (393..413)
+	m:ramp({ length = 20, rise = -9 })
 
 	-- T13 CP4 (413..425)
 	m:checkpoint({ length = 12 })

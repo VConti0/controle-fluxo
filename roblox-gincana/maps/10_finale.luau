@@ -78,9 +78,10 @@ return function(): any
 	m:checkpoint({ length = 12 })
 
 	-- T14 Gelo e pêndulos (310..358)
-	local ice = m:ice({ length = 48 })
+	-- Gelo de 24: os pêndulos cobrem a largura toda (acertam até uns 10,5 do eixo).
+	local ice = m:ice({ length = 48, width = 24 })
 	for i, dz in { 20, 34 } do
-		m:pendulum({ at = ice:at(dz), length = 14, angle = 45, period = 3, phase = ({ 0, 0.5 })[i] })
+		m:pendulum({ at = ice:at(dz), width = 24, length = 14, angle = 45, period = 3, phase = ({ 0, 0.5 })[i] })
 	end
 
 	-- T15 Margem (358..370)
@@ -108,13 +109,12 @@ return function(): any
 		})
 	end
 
-	-- T19 Carrosséis (457..511): sem varredor. Como a tabela (gap(3) e depois gap 3 do primeiro disco),
-	-- o vão até o primeiro disco é 6 (o validador aceita até 6,5).
-	m:gap(3)
-	m:discs({ count = 2, diameter = 24, gap = 3, speeds = { 30, -30 } })
+	-- T19 Carrosséis (454..510): sem varredor. Vãos de 4 até, entre e depois dos discos (o z do CP5 não
+	-- muda); antes era 6 até o primeiro disco, o vão mais apertado do jogo, pulando num disco que gira.
+	m:discs({ count = 2, diameter = 24, gap = 4, speeds = { 30, -30 } })
 
 	-- T20 CP5 (514..526)
-	m:gap(3)
+	m:gap(4)
 	m:checkpoint({ length = 12 })
 
 	-- T21 Lasers (526..566)

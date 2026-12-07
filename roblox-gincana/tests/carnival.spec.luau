@@ -145,15 +145,27 @@ tests["mecanica marcante: 7 discos, 4 varredores girando ao contrario sobre eles
 	assert(onDisc == 4, `{onDisc} varredores sobre discos`)
 end
 
-tests["o barco-pendulo e gigante: bob 6, comprimento 18, amplitude 55 e alcance dentro da pista"] = function()
+tests["o barco-pendulo e gigante: bob 6, comprimento 18, amplitude 48, passarela de 32 sem faixa livre"] = function()
 	local map = buildCarnival()
 	local boat = map.Obstacles.Pendulum_1
-	near(boat:GetAttribute("Angle"), 55, "amplitude")
+	near(boat:GetAttribute("Angle"), 48, "amplitude")
 	near(boat:GetAttribute("Period"), 4, "período")
 	near(boat.Bob.Size.X, 6, "bob")
 	near(boat.Pivot.CFrame.Position.Y - 0.5, 18, "altura do pivô")
 	near(boat.Pivot.CFrame.Position.Z, 190, "posição do barco")
-	assert(17 * math.sin(math.rad(55)) + 3 <= 18)
+	assert(17 * math.sin(math.rad(48)) + 3 <= 16, "alcance dentro da passarela de 32")
+	-- o Bob acerta quem está em pé enquanto o fundo dele fica abaixo de T + 5: cos(θ) > 10/14 (o centro
+	-- dele está a 14 do pivô); nesse ângulo cobre 14 sen(θ) + 3 + 1 (meio corpo) = 13,8: sobra só a
+	-- beirada de 2,2 em cada lado
+	local hitAngle = math.acos(10 / 14)
+	assert(16 - (14 * math.sin(hitAngle) + 3 + 1) < 2.5)
+	local walk = nil
+	for _, inst in map.Geometry:GetChildren() do
+		if inst:GetAttribute("RouteStep") and math.abs(inst.CFrame.Position.Z - 190) < 1e-3 then
+			walk = inst
+		end
+	end
+	assert(walk ~= nil and math.abs(walk.Size.X - 32) < 1e-6, "passarela do barco com 32 de largura")
 end
 
 tests["o primeiro carrossel sustenta o maior vao (5): sem RouteLaunch o pula-pula reprova a rota"] = function()

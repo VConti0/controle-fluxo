@@ -437,7 +437,8 @@ tests["rampa que nao encosta no piso seguinte falha pelo vao"] = function()
 	m:ramp({ length = 20, rise = 5 })
 	m:gap(8)
 	m:floor({ length = 12 })
-	expectProblem(close(m), "vão de 7.8")
+	-- a aresta de baixo da rampa avança sin(a) = 0,24 além da ponta: o vão medido é 7,76
+	expectProblem(close(m), "vão de 7.76")
 end
 
 tests["carrossel de 24 com vao 3 passa"] = function()

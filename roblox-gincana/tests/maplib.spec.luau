@@ -469,6 +469,32 @@ tests["ramp: Part inclinada com o topo em T e T + rise nas duas pontas (subindo 
 	nearf(m.top, 0.5, "topo depois da descida")
 end
 
+tests["ramp: arestas de cima exatamente nas pontas e nenhum canto acima do piso vizinho fora delas"] = function()
+	for _, rise in { 5, -5, 9, -9 } do
+		local m = newMap()
+		m:floor({ length = 10, rise = if rise < 0 then -rise else 0 })
+		local z0, t0 = m.z, m.top
+		local r = m:ramp({ length = 20, rise = rise })
+		local part = r.part
+		local back = part.CFrame:PointToWorldSpace(Vector3.new(0, 0.5, -part.Size.Z / 2))
+		local front = part.CFrame:PointToWorldSpace(Vector3.new(0, 0.5, part.Size.Z / 2))
+		assert(math.abs(back.Z - z0) < 1e-3 and math.abs(back.Y - t0) < 1e-3, `rise {rise}: aresta de trás em {back}`)
+		assert(math.abs(front.Z - (z0 + 20)) < 1e-3 and math.abs(front.Y - (t0 + rise)) < 1e-3, `rise {rise}: aresta da frente em {front}`)
+		-- Fora de [z0, z0+20] nenhum canto passa do topo do piso daquela ponta (a área de 14 studs acima de
+		-- um checkpoint encostado fica livre).
+		for sy = -1, 1, 2 do
+			for sz = -1, 1, 2 do
+				local p = part.CFrame:PointToWorldSpace(Vector3.new(0, sy * 0.5, sz * part.Size.Z / 2))
+				if p.Z < z0 - 1e-3 then
+					assert(p.Y <= t0 + 1e-3, `rise {rise}: canto {p} acima do piso de trás`)
+				elseif p.Z > z0 + 20 + 1e-3 then
+					assert(p.Y <= t0 + rise + 1e-3, `rise {rise}: canto {p} acima do piso da frente`)
+				end
+			end
+		end
+	end
+end
+
 tests["ramp: aceita x e Section:at devolve a altura interpolada"] = function()
 	local m = newMap()
 	local r = m:ramp({ length = 20, rise = 5, width = 24, x = 6 })
@@ -785,7 +811,10 @@ tests["pendulum: Pivot, Arm e Bob nas medidas da tabela, moldura em Geometry"] =
 	for _, child in m.model.Geometry:GetChildren() do
 		if child.Name == "DecoPendulumPost" then
 			posts += 1
-			assert(sizeEq(child.Size, Vector3.new(1.5, 15, 1.5)) and not child.CanCollide and not child.CanQuery)
+			assert(not child.CanCollide and not child.CanQuery)
+			-- do topo da moldura (T + 15) até 2 abaixo da água do tema (não flutua fora da borda)
+			nearf(child.CFrame.Position.Y + child.Size.Y / 2, t + 15, "topo do poste")
+			nearf(child.CFrame.Position.Y - child.Size.Y / 2, m.theme.kill.top - 2, "pé do poste")
 			nearf(math.abs(child.CFrame.Position.X), 22, "poste em ±(W/2+2)")
 		elseif child.Name == "DecoPendulumBeam" then
 			beam = child
@@ -814,6 +843,20 @@ tests["pendulum: recusa pivo baixo e alcance lateral maior que a meia pista"] = 
 		narrow:pendulum({ at = d2:at(10), length = 14, angle = 60 })
 	end, "alcance")
 	narrow:pendulum({ at = d2:at(10), length = 14, angle = 40 })
+	-- `width` = trecho mais estreito que o mapa: o alcance e a moldura seguem o trecho
+	local wide = newMap()
+	local bridge = wide:floor({ length = 40, width = 24 })
+	expectError(function()
+		wide:pendulum({ at = bridge:at(10), length = 14, angle = 60, width = 24 })
+	end, "alcance")
+	wide:pendulum({ at = bridge:at(10), length = 14, angle = 45, width = 24 })
+	for _, child in wide.model.Geometry:GetChildren() do
+		if child.Name == "DecoPendulumPost" then
+			nearf(math.abs(child.CFrame.Position.X), 14, "poste em ±(24/2+2)")
+		elseif child.Name == "DecoPendulumBeam" then
+			nearf(child.Size.X, 30, "viga com a largura do trecho + 6")
+		end
+	end
 end
 
 tests["pushWall: Block recolhido fora da pista, Offset contra o lado e atributos"] = function()
@@ -858,15 +901,17 @@ tests["laser Blink: Beam Neon sem colisao, emissores nas pontas e sem Offset"] =
 	assert(root:GetAttribute("Mode") == "Blink" and root:GetAttribute("Period") == 3)
 	assert(root:GetAttribute("OnFraction") == 0.5 and root:GetAttribute("Phase") == 0.33 and root:GetAttribute("Offset") == nil)
 	local beam = root.Beam
-	assert(sizeEq(beam.Size, Vector3.new(42, 0.4, 0.4)) and beam.Material == Enum.Material.Neon and beam.Color == m.theme.hazard)
+	assert(sizeEq(beam.Size, Vector3.new(40, 0.4, 0.4)) and beam.Material == Enum.Material.Neon and beam.Color == m.theme.hazard)
 	assert(not beam.CanCollide and not beam.CanQuery and not beam.CanTouch)
 	nearf(beam.CFrame.Position.Y, 0.5 + 2.5, "altura do feixe")
 	local emitters = 0
 	for _, child in root:GetChildren() do
 		if child.Name == "DecoEmitter" then
 			emitters += 1
-			assert(sizeEq(child.Size, Vector3.new(1.5, 1.5, 1.5)) and not child.CanCollide and not child.CanQuery)
-			assert(math.abs(child.CFrame.Position.X) > 20, "nas pontas")
+			-- coluna na borda do piso (não flutua), do topo do piso até 0,75 acima do feixe
+			assert(sizeEq(child.Size, Vector3.new(1.5, 3.25, 1.5)) and not child.CanCollide and not child.CanQuery)
+			nearf(math.abs(child.CFrame.Position.X), 19.25, "na borda")
+			nearf(child.CFrame.Position.Y - child.Size.Y / 2, 0.5, "pé no piso")
 		end
 		assert(child.Name ~= "DecoTrack")
 	end
@@ -885,6 +930,7 @@ tests["laser Sweep: Offset gravado e dois DecoTrack marcando o curso"] = functio
 			tracks += 1
 			assert(sizeEq(child.Size, Vector3.new(0.5, 0.2, 13)) and not child.CanCollide and not child.CanQuery)
 			nearf(child.CFrame.Position.Z, deck:at(8).Z + 6, "centro do curso")
+			nearf(math.abs(child.CFrame.Position.X), 19.75, "em cima da borda do piso")
 		end
 		assert(child.Name ~= "DecoEmitter")
 	end

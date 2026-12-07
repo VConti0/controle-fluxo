@@ -34,6 +34,7 @@ return {
 		Position = "prop",
 		AssemblyLinearVelocity = "prop",
 		AssemblyAngularVelocity = "prop",
+		AssemblyMass = "prop",
 		SetNetworkOwner = "method",
 		GetNetworkOwner = "method",
 		Touched = "event",

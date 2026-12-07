@@ -123,6 +123,14 @@ function Motion.approach2(x: number, z: number, targetX: number, targetZ: number
 	return x + dx * k, z + dz * k
 end
 
+-- Ventilador: velocidade vertical a gravar no personagem dentro da Zone, antes do passo de física.
+-- O passo seguinte tira `gravity * dt`; por isso a conta soma essa parte de volta, e `accel` vira a
+-- aceleração LÍQUIDA rumo a `strength`. Sem a compensação, com Accel 120 < g 196 o personagem
+-- nunca subiria (a física tiraria mais do que o ventilador põe).
+function Motion.fanVelocity(vy: number, strength: number, accel: number, gravity: number, dt: number): number
+	return Motion.approach(vy, strength, accel * dt) + gravity * dt
+end
+
 -- Pêndulo: velocidade (rad/s!) do servo da dobradiça. O balanço vai de -Angle a +Angle (2*Angle graus)
 -- em meio período; 10% a mais para o servo chegar antes da troca de alvo.
 function Motion.pendulumAngularSpeed(angleDegrees: number, period: number): number
