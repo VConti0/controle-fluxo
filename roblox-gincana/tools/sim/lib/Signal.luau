@@ -14,6 +14,7 @@ export type Internal = {
 	scheduler: any,
 	public: any,
 	guard: ((side: any) -> ())?,
+	onConnect: ((side: any) -> ())?,
 }
 
 local function makeConnection(sig: Internal, conn: any)
@@ -49,6 +50,7 @@ function Signal.new(scheduler: any, name: string, guard: ((side: any) -> ())?): 
 		scheduler = scheduler,
 		public = nil,
 		guard = guard,
+		onConnect = nil,
 	}
 	local public = newproxy(true)
 	local mt = getmetatable(public)
@@ -101,7 +103,9 @@ end
 function Signal.fire(sig: Internal, filter: ((side: any) -> boolean)?, ...)
 	local snapshot = table.clone(sig.connections)
 	for _, conn in snapshot do
-		if conn.connected and (filter == nil or filter(conn.side)) then
+		if conn.side and conn.side.dead then
+			conn.connected = false
+		elseif conn.connected and (filter == nil or filter(conn.side)) then
 			if conn.once then
 				conn.connected = false
 				local i = table.find(sig.connections, conn)
@@ -132,6 +136,21 @@ end
 
 function Signal.hasListeners(sig: Internal): boolean
 	return #sig.connections > 0 or #sig.waiting > 0
+end
+
+-- Há conexão (ou espera) de um lado que passa no filtro?
+function Signal.hasListenersFor(sig: Internal, filter: (side: any) -> boolean): boolean
+	for _, conn in sig.connections do
+		if conn.connected and not (conn.side and conn.side.dead) and filter(conn.side) then
+			return true
+		end
+	end
+	for _, w in sig.waiting do
+		if filter(w.side) then
+			return true
+		end
+	end
+	return false
 end
 
 return Signal

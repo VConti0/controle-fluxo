@@ -15,6 +15,10 @@ local KILL_CLEARANCE = 10 -- todo topo de rota fica pelo menos isto acima de Kil
 local DETECT_HEIGHT = 14 -- altura da área de detecção (contrato, seção 2)
 local BODY_HEIGHT = 5.5 -- altura do personagem: o corredor do pulo vai até isto acima do topo mais alto
 local FLOOR_SKIN = 0.05 -- o corredor começa logo acima do topo mais baixo (o próprio piso não conta)
+local RESPAWN_CLEARANCE = 6 -- distância mínima de obstáculo perigoso a um Checkpoint (reaparecer seguro)
+local RESPAWN_HEIGHT = 8 -- altura acima do topo do Checkpoint onde a distância vale
+local MAX_DRIFT_BACK = 10 -- esteira ou tronco contra o avanço: acima disso quase não se anda
+local MAX_DRIFT_SIDE = 6
 local EPS = 1e-6
 
 type Rect = { minX: number, maxX: number, minZ: number, maxZ: number, minY: number, maxY: number }
@@ -75,6 +79,10 @@ type Piece = {
 	sweep: any?, -- Vector3
 	launch: number?,
 	climbs: boolean, -- rampa ou volume: entra pela base e sai pelo topo
+	volume: boolean, -- zona de corrente de ar: sai sem pulo, só caindo
+	rampLift: number, -- rampa: altura do topo da ponta baixa acima do minY da caixa
+	drift: any?, -- Vector3 (mundo): esteira ou tronco que carrega quem anda nela
+	slippery: number?, -- gelo: profundidade mínima em Z para frear
 }
 
 -- Posições possíveis da peça: repouso, ou 11 pontos do repouso até repouso + RouteSweep.
@@ -91,7 +99,29 @@ local function positions(piece: Piece): { Rect }
 end
 
 local function entryY(piece: Piece, r: Rect): number
-	return if piece.climbs then r.minY else r.maxY
+	if piece.volume then
+		return r.minY
+	elseif piece.climbs then
+		return r.minY + piece.rampLift
+	end
+	return r.maxY
+end
+
+-- Velocidade horizontal ao pular de `a` (em `ra`) para `rb`: 16, menos a parte da deriva (esteira,
+-- tronco) que aponta contra o pulo. Deriva a favor não alarga o vão.
+local function horizontalSpeed(a: Piece, ra: Rect, rb: Rect): number
+	local drift = a.drift
+	if drift == nil then
+		return jump.WALK_SPEED
+	end
+	local ux = (rb.minX + rb.maxX) / 2 - (ra.minX + ra.maxX) / 2
+	local uz = (rb.minZ + rb.maxZ) / 2 - (ra.minZ + ra.maxZ) / 2
+	local len = math.sqrt(ux * ux + uz * uz)
+	if len < EPS then
+		return jump.WALK_SPEED
+	end
+	local along = (drift.X * ux + drift.Z * uz) / len
+	return jump.WALK_SPEED + math.min(0, along)
 end
 
 local function exitY(_piece: Piece, r: Rect): number
@@ -158,7 +188,7 @@ local function canReach(a: Piece, b: Piece, gravity: number, solids: { Solid }):
 				local over = 1000 + dh
 				if over < bestOvershoot then
 					bestOvershoot = over
-					reason = `subida de {fmt(dh)} de {a.label} a {b.label} (máx {fmt(jump.maxRise(gravity, a.launch))})`
+					reason = `subida de {fmt(dh)} de {a.label} a {b.label} (máx {fmt(jump.maxRise(gravity, launch))})`
 				end
 			elseif gap <= limit + 1e-9 then
 				local hit = blocker(a, b, corridor(ra, rb, exitY(a, ra), entryY(b, rb)), solids)
@@ -180,6 +210,8 @@ local function canReach(a: Piece, b: Piece, gravity: number, solids: { Solid }):
 	end
 	return { ok = false, reason = reason }
 end
+
+local DANGER_KINDS: { [string]: boolean } = { Sweeper = true, Pendulum = true, PushWall = true, Press = true, Laser = true }
 
 local function hasTag(inst: any, tag: string): boolean
 	return inst:HasTag(tag)
@@ -299,7 +331,7 @@ local function collect(map: any, fail: (string) -> ()): ({ Piece }, { [number]: 
 			rect = aabbOf(inst),
 			sweep = if typeof(sweep) == "Vector3" then sweep else nil,
 			launch = if type(launch) == "number" then launch else nil,
-			climbs = inst:GetAttribute("RouteRamp") == true or inst:GetAttribute("RouteVolume") == true,
+			climbs = isRamp or isVolume,
 		}
 		table.insert(pieces, piece)
 		byStep[step] = byStep[step] or {}
@@ -421,6 +453,23 @@ local function check(map: any): { string }
 		end
 	end
 
+	-- 4b. Esteira e tronco: andar contra a deriva precisa ser possível; gelo precisa de pista para frear.
+	for _, piece in pieces do
+		local d = piece.drift
+		if d ~= nil and (d.Z < -MAX_DRIFT_BACK - 1e-9 or math.abs(d.X) > MAX_DRIFT_SIDE + 1e-9) then
+			fail(
+				`esteira forte demais em {piece.label}: deriva ({fmt(d.X)}, {fmt(d.Z)}), o máximo é {MAX_DRIFT_BACK} contra o avanço e {MAX_DRIFT_SIDE} de lado`
+			)
+		end
+		local s = piece.slippery
+		if s ~= nil then
+			local depth = piece.rect.maxZ - piece.rect.minZ
+			if depth < s - 1e-9 then
+				fail(`pouso em gelo curto: {piece.label} tem {fmt(depth)} de profundidade < {fmt(s)}`)
+			end
+		end
+	end
+
 	-- 5. Largura para 50 jogadores.
 	for n = 0, maxStep do
 		local group = byStep[n]
@@ -493,16 +542,45 @@ local function check(map: any): { string }
 		end
 	end
 
+	-- 8. Reaparecer seguro: nenhum obstáculo perigoso alcança menos de 6 studs de um Checkpoint.
+	for _, root in map:GetDescendants() do
+		if not (root:IsA("Model") and hasTag(root, "Obstacle")) then
+			continue
+		end
+		local kind = root:GetAttribute("Type")
+		if not (type(kind) == "string" and DANGER_KINDS[kind]) then
+			continue
+		end
+		for _, cp in checkpoints do
+			local cr = aabbOf(cp)
+			local nearest = math.huge
+			for _, part in root:GetChildren() do
+				if part:IsA("BasePart") and part.Name:sub(1, 4) ~= "Deco" then
+					local reach = solidReach(part, root)
+					if reach.maxY > cr.maxY + EPS and reach.minY < cr.maxY + RESPAWN_HEIGHT - EPS then
+						nearest = math.min(nearest, gapBetween(reach, cr))
+					end
+				end
+			end
+			if nearest < RESPAWN_CLEARANCE - 1e-9 then
+				fail(
+					`{root.Name} chega a {fmt(nearest)} de {cp.Name}: o mínimo é {RESPAWN_CLEARANCE} studs para reaparecer com segurança`
+				)
+			end
+		end
+	end
+
 	return problems
 end
 
 -- Maior vão "melhor caso" entre passos vizinhos: para cada peça do passo k+1, o menor vão até
--- alguma peça do passo k (com os movimentos); devolve o maior desses números e onde ocorre.
-local function largestGap(map: any): (number, string)
+-- alguma peça do passo k (com os movimentos); devolve o maior desses números e onde ocorre. Devolve
+-- também a maior subida (melhor caso, da saída de k à entrada de k+1) e o número de passos.
+local function largestGap(map: any): (number, string, number, number)
 	local pieces, byStep, maxStep = collect(map, function() end)
-	local worst, where = 0, ""
+	local worst, where, rise = 0, "", 0
 	if #pieces == 0 then
-		return worst, where
+		return worst, where, rise, 0
 	end
 	for k = 0, maxStep - 1 do
 		local from, to = byStep[k], byStep[k + 1]
@@ -510,24 +588,40 @@ local function largestGap(map: any): (number, string)
 			continue
 		end
 		for _, b in to do
-			local best = math.huge
+			local best, lowest = math.huge, math.huge
 			for _, a in from do
 				for _, ra in positions(a) do
 					for _, rb in positions(b) do
 						best = math.min(best, gapBetween(ra, rb))
+						lowest = math.min(lowest, entryY(b, rb) - exitY(a, ra))
 					end
 				end
 			end
 			if best > worst then
 				worst, where = best, `{b.label} (passo {k + 1})`
 			end
+			rise = math.max(rise, lowest)
 		end
 	end
-	return worst, where
+	return worst, where, rise, maxStep + 1
 end
 
--- O módulo é chamável (check(map)) e expõe largestGap para relatórios e testes.
-return setmetatable({ check = check, largestGap = largestGap }, {
+-- Topo mais alto de rota (sem contar zonas de corrente de ar, que são volume e não piso).
+local function highestTop(map: any): number
+	local pieces = collect(map, function() end)
+	local top = -math.huge
+	for _, piece in pieces do
+		if not piece.volume then
+			for _, r in positions(piece) do
+				top = math.max(top, r.maxY)
+			end
+		end
+	end
+	return top
+end
+
+-- O módulo é chamável (check(map)) e expõe largestGap e highestTop para relatórios e testes.
+return setmetatable({ check = check, largestGap = largestGap, highestTop = highestTop }, {
 	__call = function(_, map: any): { string }
 		return check(map)
 	end,

@@ -56,4 +56,16 @@ tests["alcance zero quando o pico nao chega"] = function()
 	assert(jump.reach(20, 196.2) == 0)
 end
 
+tests["velocidade horizontal menor (esteira contra) encurta o vao: 10 -> 4,06 e 8 -> 3,25"] = function()
+	near(jump.maxGap(0, 196.2, nil, 10), 4.06, "vh 10")
+	near(jump.maxGap(0, 196.2, nil, 8), 3.25, "vh 8")
+	near(jump.maxGap(0, 196.2, nil, 16), 6.5, "vh 16 e o padrao")
+end
+
+tests["sair de uma corrente de ar (launch 0) so cai: vao 2,4 a 4 studs abaixo, e nao sobe"] = function()
+	near(jump.maxGap(-4, 196.2, 0, 16), 2.42, "queda de 4")
+	near(jump.maxGap(0, 196.2, 0, 16), 0, "sem subida nem queda")
+	assert(jump.maxGap(0.5, 196.2, 0, 16) == nil)
+end
+
 return tests

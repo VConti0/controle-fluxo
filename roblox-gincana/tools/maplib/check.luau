@@ -80,9 +80,26 @@ for _, name in names do
 	end
 
 	if #problems == 0 then
-		local gap, where = routeCheck.largestGap(map)
+		local gap, where, rise, steps = routeCheck.largestGap(map)
 		local schemaNote = if Schema then "Schema ok" else "Schema NÃO conferido"
-		print(`ok    {name} (rota ok, {schemaNote}; {obstacleCount} obstáculos, {physics} com física; maior vão {string.format("%.1f", gap)} em {where})`)
+		-- comprimento: do começo do StartPad ao fim do Finish, em Z
+		local zMin, zMax = math.huge, -math.huge
+		local checkpoints = 0
+		for _, inst in map:GetDescendants() do
+			if inst:IsA("BasePart") then
+				if inst:HasTag("StartPad") then
+					zMin = math.min(zMin, inst.CFrame.Position.Z - inst.Size.Z / 2)
+				elseif inst:HasTag("Finish") then
+					zMax = math.max(zMax, inst.CFrame.Position.Z + inst.Size.Z / 2)
+				elseif inst:HasTag("Checkpoint") then
+					checkpoints += 1
+				end
+			end
+		end
+		local top = routeCheck.highestTop(map)
+		print(
+			`ok    {name} (rota ok, {schemaNote}; comprimento {string.format("%.1f", zMax - zMin)} (z {zMin}..{zMax}), {checkpoints} checkpoints, {obstacleCount} obstáculos, {physics} com física; maior vão {string.format("%.1f", gap)} em {where}, maior subida {string.format("%.1f", rise)}, topo mais alto {string.format("%.1f", top)}, {steps} passos)`
+		)
 	else
 		failed += 1
 		print(`FALHA {name}`)

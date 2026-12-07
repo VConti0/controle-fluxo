@@ -31,6 +31,10 @@ function Scheduler:resume(co: thread, ...)
 	if self.cancelled[co] or coroutine.status(co) == "dead" then
 		return
 	end
+	local side = self.threadSide[co]
+	if side and side.dead then
+		return -- jogador saiu: as linhas do cliente dele param
+	end
 	local previous = self.current
 	self.current = self.threadSide[co]
 	self.depth += 1
@@ -103,8 +107,12 @@ end
 -- task.wait: só dentro de linha do simulador. Mínimo de um quadro, como no Roblox.
 function Scheduler:wait(seconds: number?): number
 	local co = coroutine.running()
-	if self.threadSide[co] == nil and not self.cancelled[co] then
-		error("task.wait chamado fora de uma linha do simulador", 2)
+	if self.threadSide[co] == nil then
+		-- coroutine criada pelo próprio jogo dentro de uma linha do simulador: herda o lado
+		if self.current == nil then
+			error("task.wait chamado fora de uma linha do simulador", 2)
+		end
+		self.threadSide[co] = self.current
 	end
 	self.seq += 1
 	table.insert(self.sleeping, {
@@ -120,7 +128,10 @@ end
 function Scheduler:suspend(): ...any
 	local co = coroutine.running()
 	if self.threadSide[co] == nil then
-		error("espera chamada fora de uma linha do simulador", 3)
+		if self.current == nil then
+			error("espera chamada fora de uma linha do simulador", 3)
+		end
+		self.threadSide[co] = self.current
 	end
 	return coroutine.yield()
 end
