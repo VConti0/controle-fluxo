@@ -33,6 +33,8 @@ vem de etiquetas (CollectionService) e atributos.
 | `KillY` | number | sim | Altura, relativa ao StartPad, abaixo da qual o jogador caiu |
 | `Gravity` | number | não | Gravidade do mapa; ausente significa 196.2 |
 
+A Equipe 2 grava no modelo, ao carregá-lo, o atributo `RoundStart` (seção 4).
+
 ### Posição e orientação
 
 - `PrimaryPart` do modelo é o StartPad, sem rotação. A Equipe 2 posiciona o mapa
@@ -57,6 +59,16 @@ caminho do jogador passa por ela e nada sólido a tampa.
 
 Pastas dentro do modelo: `Geometry` (chão, paredes, enfeites), `Checkpoints`,
 `Obstacles`, `KillZones`. O StartPad e o Finish ficam direto no modelo.
+
+### Opcionais, da Equipe 1
+
+- Um filho `Theme` (`Configuration`) guarda a iluminação do mapa: atributos com
+  os nomes das propriedades de `Lighting` e, se houver, um filho `Atmosphere`. A
+  Equipe 1 aplica em `Obstacles.start` e restaura em `Obstacles.stop`. A Equipe 2
+  não mexe em `Lighting` durante a rodada.
+- Atributos que começam com `Route` nas peças (`RouteStep`, `RouteSweep`,
+  `RouteLaunch`, `RouteRamp`, `RouteVolume`) servem só ao validador de travessia.
+  A Equipe 2 os ignora e ninguém os remove.
 
 ### Limites
 
@@ -118,9 +130,11 @@ do `Workspace` fica ativo.
   `RacersSolid`, e os três colidem com `Default`. Um obstáculo que use grupo de
   colisão próprio precisa colidir com os três. A troca de grupo só acontece
   entre rodadas.
-- O personagem usa velocidade e pulo padrão do Roblox (16 studs/s, pulo de
-  7,2 studs), a não ser que o mapa mude a gravidade. A Equipe 1 dimensiona os
-  vãos para isso.
+- O personagem usa velocidade 16 studs/s e pulo por altura (`JumpHeight` de
+  7,2 studs, não `JumpPower`), fixados em `default.project.json`. Ninguém muda
+  esses valores durante a corrida. Com gravidade menor o pulo fica mais longo,
+  não mais alto. A Equipe 1 dimensiona os vãos para isso.
+- Só a Equipe 2 cria ou troca grupos de colisão.
 
 ## 6. Lógica testável
 
@@ -131,6 +145,9 @@ testes daqui com `lune run tests/run.luau`. Módulo puro da Equipe 2 fica em
 
 ## 7. Verificação
 
-- `tools/build.sh` gera os mapas e o arquivo do jogo em `build/`.
-- `lune run tools/validate-maps.luau` confere cada mapa contra a seção 2.
-- Um mapa só é entregue se passar no validador.
+- `./tools/check.sh` roda tudo: gera os mapas e o arquivo do jogo, confere cada
+  mapa contra a seção 2, confere rota e obstáculos (quando o validador da Equipe 1
+  existir), roda os testes e compila todos os arquivos.
+- Os testes ficam em `tests/` ou em `tools/maplib/tests/`, em arquivos
+  `*.spec.luau`; `lune run tests/run.luau` roda os dois lugares.
+- Um mapa só é entregue se `./tools/check.sh` passar.

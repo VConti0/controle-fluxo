@@ -61,14 +61,17 @@ Custo da família F com 50 jogadores: no máximo 40 montagens móveis por mapa (
   Type)`, depois ignora qualquer outro perigo por 1,5 s (não repetir durante a volta ao checkpoint).
 - `Respawn` é carregado na hora da chamada com `ReplicatedStorage.Shared:FindFirstChild("Respawn")`; se
   não existir, `warn` uma vez e segue (o módulo é da Equipe 2 e pode chegar depois).
-- FallingPlatform é disparada no **servidor** por `Touched` (filtrado por `Players:GetPlayerFromCharacter`),
+- `Respawn.fall` não faz nada para quem não tem `InRace = true` no `Player` (contrato §3/§5); a trava de 1,5 s
+  só é armada se `LocalPlayer:GetAttribute("InRace")` for verdadeiro.
+- FallingPlatform é disparada no **servidor** por `Touched` (filtrado por `Players:GetPlayerFromCharacter` e
+  `InRace = true`, para quem não corre não derrubar tábuas),
   porque precisa ser uma só para todos.
 
 ### 1.4 Arquivos e despacho
 
 ```
 src/shared/Obstacles/        (Folder no jogo: ReplicatedStorage.Shared.Obstacles; módulos PUROS, sem require,
-  Schema.luau                 sem game:GetService, sem construtor global — rodam no Roblox e no Lune)
+  Schema.luau                 sem game:GetService, sem construtor global, sem require de Config/MapContract — rodam no Roblox e no Lune)
   Motion.luau                -- horários e curvas de movimento (números in, números/strings out)
   Hit.luau                   -- testes geométricos (recebe CFrame/Vector3, usa só métodos e aritmética)
 src/server/Obstacles/
@@ -107,7 +110,12 @@ export type Kind = { start: (ctx: Ctx) -> () }   -- mesmo formato nos dois lados
   `GetInstanceAddedSignal("Obstacle")`; só aceita raízes que são descendentes de `Workspace`. Espera até 5 s
   (`WaitForChild`) pelas peças exigidas no Schema; se faltar, `warn` e ignora. Limpeza em
   `GetInstanceRemovedSignal` e em `root.Destroying`. Um único `PreSimulation` percorre os obstáculos ativos.
-  Antes de `RoundStart` existir, cada tipo fica na pose de repouso (a do arquivo).
+  Antes de `RoundStart` existir, cada tipo fica na pose de repouso (a do arquivo). O mapa da rodada fica em
+  `Workspace.Arena`; `RoundStart` é gravado no carregamento, alguns segundos antes da largada
+  (`ReplicatedStorage.RoundState.RaceStartAt`): os obstáculos já se movem durante a contagem, de propósito
+  (o jogador vê o ritmo antes de largar). Nenhum obstáculo lê `RaceStartAt`.
+- Grupos de colisão: a Equipe 1 não cria nem troca grupos; toda peça de obstáculo fica em `Default`, que
+  colide com `PlayersGhost`, `RacersGhost` e `RacersSolid` (contrato §5).
 - Lado cliente guarda o CFrame/Transparency/CanCollide originais no `start` e os restaura na limpeza.
 
 ### 1.5 Módulos puros (contratos exatos — Sonnet 1 implementa, Sonnet 2 pode usar)
@@ -251,7 +259,10 @@ Finish o último passo.
 trackMaterial, decorMaterial: Enum.Material; kill = {kind = "Water"|"Lava"|"Goo"|"Void", color, material,
 transparency, top = -8}; lighting = {ClockTime, Brightness, Ambient, OutdoorAmbient, FogColor, FogStart,
 FogEnd, ColorShift_Top}; atmosphere = {Density, Offset, Color, Decay, Glare, Haze}? }`. `Void` não cria peça
-Kill (só KillY). Peça Kill: plano 2 de espessura cobrindo a caixa da pista + 150 de margem, `CanCollide=false`.
+Kill (só KillY). Peça Kill: `Part` com `Shape = Block`, `CanTouch = true`, `CanCollide = false`, Anchored, 2 de
+espessura, cobrindo a caixa da pista + 150 de margem (se passar de 2048 em X ou Z, divide em blocos).
+O maplib (Lune) não requer `MapContract`/`Config` (usam `Vector2`/`Vector3` globais e não carregam no Lune):
+escreve os nomes de etiqueta/atributo/pasta como texto, iguais aos do contrato.
 Cada mapa tem tema próprio (10 temas); o mapa pode sobrescrever campos.
 
 ### 3.4 Como a iluminação viaja com o mapa
@@ -299,12 +310,16 @@ Algoritmo de `route-check`:
    X ≥ 24). Checkpoint e Finish: largura ≥ 40 e profundidade ≥ 12 (mais que o contrato, para reaparecer
    com colisão).
 6. Todo topo de rota fica ≥ 10 acima de `KillY`; plano Kill abaixo de todo topo de rota.
+7. Área de detecção (contrato §2): a caixa com a projeção XZ de cada `Checkpoint` e do `Finish`, do topo até
+   14 studs acima, não pode cruzar nenhuma peça com `CanCollide = true` (AABB, contando `RouteSweep` e o
+   raio de `Sweeper`/`Pendulum`/`PushWall`), exceto a própria peça. Por isso nenhum obstáculo fica sobre
+   checkpoint ou chegada.
 Mensagens em português, citando o nome da peça e os números (`"vão de 7.2 entre TrechoB e Beam3 (máx 6.5)"`).
 
-Testes (`tools/maplib/tests/route_check.spec.luau`, mapas sintéticos feitos com o próprio maplib): passa
+Testes (`tests/route-check.spec.luau`, mapas sintéticos feitos com o próprio maplib): passa
 vão 6; falha vão 7 plano; falha subida 6; passa subida 9 a partir de trampolim; MovingPlatform cobre vão de
 20 por `RouteSweep`; falha checkpoint fora de ordem; falha beco sem saída; falha passo estreito (uma viga
-só); falha passo com buraco na numeração. `jump.spec.luau` confere a tabela acima (±0,05).
+só); falha passo com buraco na numeração; falha peça sólida a 10 studs acima de um checkpoint. `tests/jump.spec.luau` confere a tabela acima (±0,05).
 
 ---
 
@@ -366,10 +381,10 @@ Arquivos: `src/shared/Obstacles/{Schema,Motion,Hit}.luau`; `src/server/Obstacles
 `src/server/Obstacles/Kinds/{Sweeper,MovingPlatform,FallingPlatform}.luau`;
 `src/client/Obstacles/{init,LocalCharacter}.luau`;
 `src/client/Obstacles/Kinds/{FallingPlatform,DisappearingFloor,Press,Trampoline}.luau`;
-`tools/maplib/tests/obstacles_{schema,motion,hit}.spec.luau`.
+`tests/obstacles-schema.spec.luau`, `tests/obstacles-motion.spec.luau`, `tests/obstacles-hit.spec.luau`.
 Ordem: (1) `Schema` com os **14** tipos do §2 (Sonnet 2 depende dele); (2) `Motion`, `Hit` + specs;
 (3) servidor init/Physics/Theme + 3 Kinds; (4) cliente init/LocalCharacter + 4 Kinds.
-Os specs fazem `require("../../../src/shared/Obstacles/Schema")` etc. e usam `@lune/roblox` para CFrame/Vector3.
+Os specs fazem `require("../src/shared/Obstacles/Schema")` etc. e usam `@lune/roblox` para CFrame/Vector3.
 Testes exigidos: cada função de `Motion` nas bordas de fase (incluindo `phase` e `t` negativo);
 `vanishState` nunca deixa duas fileiras vizinhas sem janela comum quando `OnFraction ≥ 1/Slots+0.1`;
 `Hit.pressCrushes` (embaixo = sim, em cima da cabeça = não, ao lado = não); `Hit.onPad`; `Schema.validate`
@@ -379,9 +394,9 @@ aplica padrão.
 ### Sonnet 2 — maplib, validador e Píer
 
 Arquivos: `tools/maplib/{init,themes,obstacles,jump,route-check,check,topview,rng}.luau`;
-`tools/maplib/tests/run.luau` (cópia de `tests/run.luau` lendo a pasta `tools/maplib/tests`);
-`tools/maplib/tests/{maplib_builder,route_check,jump,pier}.spec.luau`; `maps/01_pier.luau`.
-Ordem: (1) `run.luau`, `jump` + spec; (2) maplib núcleo (`new`, `startPad`, `floor`, `gap`, `row`, `beams`,
+`tests/maplib.spec.luau`, `tests/route-check.spec.luau`, `tests/jump.spec.luau`, `tests/pier.spec.luau`;
+`maps/01_pier.luau`.
+Ordem: (1) `jump` + spec; (2) maplib núcleo (`new`, `startPad`, `floor`, `gap`, `row`, `beams`,
 `checkpoint`, `finish`, `part`, `build`, temas); (3) `route-check` + spec; (4) construtores dos 6 obstáculos;
 (5) `01_pier.luau`; (6) `check.luau` e `topview.luau` (SVG com vista de cima XZ e de lado ZY de cada mapa em
 `build/views/<Nome>.svg`: retângulo por peça, cor da peça, obstáculos contornados em vermelho).
@@ -409,8 +424,7 @@ Peças de obstáculo com colisão, `CanTouch = true` só em `Tile` de FallingPla
 ./tools/build.sh                          # gera Pier.rbxm e Teste.rbxm e o .rbxlx
 lune run tools/validate-maps.luau         # 2 de 2 passam (contrato)
 lune run tools/maplib/check.luau          # Pier: rota e Schema ok; Teste: pulado
-lune run tools/maplib/tests/run.luau      # todos os specs da Equipe 1 passam
-lune run tests/run.luau                   # specs do coordenador continuam passando
+lune run tests/run.luau                   # specs da Equipe 1 e dos outros passam
 lune run tools/maplib/topview.luau        # cria build/views/Pier.svg
 lune run tools/check-syntax.luau          # todo .luau compila (pega erro de sintaxe do código do Roblox)
 ```
@@ -429,18 +443,13 @@ não aparece aplicado a personagem; todo arquivo em `src/*/Obstacles` começa co
    Registrar no §2 do contrato para a Equipe 2 não mexer em `Lighting` durante a rodada (ou avisar se mexe).
 3. **Atributos `Route*` nas peças** (§3.2): informativos, a Equipe 2 os ignora. Registrar para ninguém os
    remover ou usar.
-4. **`Workspace.StreamingEnabled = false`** em `default.project.json` (mapa ≤ 1500 peças não precisa de
-   streaming e ele faz peças/atributos chegarem fora de ordem no cliente). Mantemos `Atomic` nas raízes como
-   reforço.
-5. **Fixar no contrato §5**: `StarterPlayer.CharacterUseJumpPower = false`, `CharacterJumpHeight = 7.2`,
-   `CharacterWalkSpeed = 16`, e que a Equipe 2 aplica o atributo `Gravity` em `Workspace.Gravity` (e
-   restaura 196,2). O validador depende disso; se o pulo for por `JumpPower`, mudam todos os vãos.
-6. **Colisão por modo (§5 novo)**: confirmar que as peças de obstáculo (grupo `Default`) colidem com o grupo
-   de jogadores em todos os modos, e que só a Equipe 2 troca grupos de colisão (a Equipe 1 não cria grupos).
-7. **Ferramentas**: `tests/run.luau` passar a ler também `tools/maplib/tests/`; `tools/validate-maps.luau`
-   chamar `tools/maplib/route-check.luau` e `Schema.validate` (ou `tools/build.sh` rodar
-   `tools/maplib/check.luau`); `build.sh` rodar `topview.luau`. Até lá rodamos os comandos do §6.
-8. **Mapa de teste**: manter `maps/00_teste.luau` (usado por `tests/contract-check.spec.luau`); quando o
+4. **Fixar no contrato §5 que o pulo é por altura**: `StarterPlayer.CharacterUseJumpPower = false`,
+   `CharacterJumpHeight = 7.2`, `CharacterWalkSpeed = 16`. Com `JumpHeight`, a gravidade baixa deixa o pulo
+   mais longo e não mais alto, que é o que o validador calcula; se fosse `JumpPower`, mudariam todos os vãos.
+5. **Ferramentas**: `tools/validate-maps.luau` chamar `tools/maplib/route-check.luau` e `Schema.validate`
+   (ou `tools/build.sh` rodar `tools/maplib/check.luau`), e `build.sh` rodar `topview.luau`. Até lá rodamos
+   os comandos do §6.
+6. **Mapa de teste**: manter `maps/00_teste.luau` (usado por `tests/contract-check.spec.luau`); quando o
    coordenador trocar o spec para o Píer, a Equipe 1 o remove.
 
 ---

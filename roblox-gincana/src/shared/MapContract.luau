@@ -22,6 +22,8 @@ MapContract.MapAttributes = table.freeze({
 	Difficulty = "Difficulty",
 	Gravity = "Gravity",
 	KillY = "KillY",
+	-- Gravado pela Equipe 2 ao carregar o mapa; não vem do arquivo do mapa.
+	RoundStart = "RoundStart",
 })
 
 -- Atributos nas peças
@@ -37,6 +39,9 @@ MapContract.Folders = table.freeze({
 	Obstacles = "Obstacles",
 	KillZones = "KillZones",
 })
+
+-- Filho opcional do modelo com a iluminação do mapa (Configuration)
+MapContract.THEME_CHILD = "Theme"
 
 -- Espaço mínimo para 50 jogadores (em studs)
 MapContract.MIN_START_PAD_SIZE = Vector2.new(40, 24)

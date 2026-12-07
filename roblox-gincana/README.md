@@ -11,9 +11,8 @@ Corrida de obstáculos para 1 a 50 jogadores, com 10 mapas.
 Precisa de [Rojo](https://rojo.space) 7 e [Lune](https://lune-org.github.io/docs) 0.11.
 
 ```sh
-./tools/build.sh                     # gera build/gincana.rbxlx
-lune run tools/validate-maps.luau    # confere os mapas contra o combinado
-lune run tests/run.luau              # roda os testes
+./tools/build.sh    # gera build/gincana.rbxlx
+./tools/check.sh    # gera e roda todas as verificações (mapas, testes, sintaxe)
 ```
 
 Abra `build/gincana.rbxlx` no Roblox Studio e aperte Play.
