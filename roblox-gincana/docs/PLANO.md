@@ -116,6 +116,9 @@ dita o calendário é a volta dos seus testes.
 | 4. Ajuste | sáb 19/12 | Dificuldade acertada pelo seu retorno, correções, tela final, teste com mais jogadores | Partida com amigos; publicar pelo Studio |
 | Folga | seg 21/12 | Reserva para o que escorregar | — |
 
+Situação em 07/12: as Etapas 0 e 1 estão entregues e aguardam o seu teste no
+Studio. O roteiro do teste da Etapa 1 está em [TESTE-ETAPA1.md](TESTE-ETAPA1.md).
+
 ### Critério de "jogável" para cada mapa
 
 1. Dá para ir da largada à chegada sem travar nem atravessar o chão.

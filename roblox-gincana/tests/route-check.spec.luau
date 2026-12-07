@@ -236,4 +236,78 @@ tests["largestGap mede o maior vao do melhor caso"] = function()
 	assert(math.abs(gap - 4) < 1e-6, `esperava 4, veio {gap}`)
 end
 
+-- Furos fechados na revisão: vão que cabe em XZ mas tem parede ou teto no caminho, piso escondido
+-- embaixo do próximo, e pêndulo que balança em X (o eixo do Pivot é o LookVector).
+
+tests["parede solida no meio do vao bloqueia o pulo"] = function()
+	local m = newMap()
+	-- Floor1 termina em z = 34; vão de 4 até 38
+	m:gap(4)
+	m:part({ name = "Parede", size = Vector3.new(40, 10, 1), cframe = CFrame.new(0, 5.5, 36) })
+	m:floor({ length = 12 })
+	expectProblem(close(m), "Parede bloqueia o caminho")
+end
+
+tests["teto baixo sobre o vao bloqueia o pulo"] = function()
+	local m = newMap()
+	m:gap(4)
+	m:part({ name = "Teto", size = Vector3.new(40, 1, 6), cframe = CFrame.new(0, 4.5, 36) })
+	m:floor({ length = 12 })
+	expectProblem(close(m), "Teto bloqueia o caminho")
+end
+
+tests["parede sem colisao ou acima do corpo nao bloqueia"] = function()
+	local m = newMap()
+	m:gap(4)
+	m:part({ name = "Fantasma", size = Vector3.new(40, 10, 1), cframe = CFrame.new(0, 5.5, 36), collide = false })
+	m:part({ name = "Arco", size = Vector3.new(40, 1, 6), cframe = CFrame.new(0, 8, 36) })
+	m:floor({ length = 12 })
+	expectOk(close(m))
+end
+
+tests["grade ao lado do piso nao bloqueia o pulo seguinte"] = function()
+	local m = newMap()
+	m:floor({ length = 20, rails = true })
+	m:gap(4)
+	m:floor({ length = 12 })
+	expectOk(close(m))
+end
+
+tests["piso inteiro embaixo do proximo e inalcancavel"] = function()
+	local m = newMap()
+	-- uma laje pequena sob o trecho alto: só se sai dela batendo a cabeça
+	m:gap(4)
+	m:row({ { x = 0, width = 24, length = 8 } })
+	m.z -= 10
+	m:floor({ length = 14, rise = 4 })
+	expectProblem(close(m), "fica inteiro embaixo de")
+end
+
+tests["pendulo que balanca em X sobre o checkpoint invade a area de deteccao"] = function()
+	local m = newMap()
+	local cp = m:checkpoint({})
+	m:finish({})
+	local map = m:build()
+	-- Pêndulo ao lado do checkpoint (fora dele em X), pivô a 16 de altura, braço de 14:
+	-- balançando em X (Pivot sem giro) o peso passa por cima do checkpoint.
+	local root = roblox.Instance.new("Model")
+	root.Name = "Pendulum_1"
+	root:SetAttribute("Type", "Pendulum")
+	root:AddTag("Obstacle")
+	local function piece(name: string, size: any, cf: any)
+		local part = roblox.Instance.new("Part")
+		part.Name = name
+		part.Anchored = true
+		part.Size = size
+		part.CFrame = cf
+		part.Parent = root
+	end
+	local z = cp:at(6).Z
+	piece("Pivot", Vector3.new(2, 2, 2), CFrame.new(30, 16.5, z))
+	piece("Arm", Vector3.new(1, 12, 1), CFrame.new(30, 10.5, z))
+	piece("Bob", Vector3.new(4, 4, 4), CFrame.new(30, 3.5, z))
+	root.Parent = map.Obstacles
+	expectProblem(map, "invade os 14 studs acima de Checkpoint1")
+end
+
 return tests

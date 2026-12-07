@@ -26,8 +26,10 @@ return function(): any
 	-- T0 Largada (z -14..14): 50 jogadores cabem folgados.
 	m:startPad({ width = 48, depth = 28 })
 
-	-- T1 Cais de entrada (14..54): as grades só existem aqui.
-	m:floor({ length = 40, rails = true })
+	-- T1 Cais de entrada (14..54): as grades só existem aqui. Mesma largura do StartPad (48): com 40,
+	-- quem larga nas faixas laterais do StartPad (|x| > 20) dava de cara com a ponta da grade ou
+	-- caía na água logo na saída, empurrado pela multidão.
+	m:floor({ length = 40, width = 48, rails = true })
 
 	-- T2 Pontões (57..69, 73..85): ensinam o pulo, vãos de 3 e 4.
 	m:gap(3)

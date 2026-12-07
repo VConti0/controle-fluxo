@@ -13,6 +13,8 @@ local MIN_SAFE_WIDTH = 40 -- Checkpoint e Finish
 local MIN_SAFE_DEPTH = 12
 local KILL_CLEARANCE = 10 -- todo topo de rota fica pelo menos isto acima de KillY
 local DETECT_HEIGHT = 14 -- altura da área de detecção (contrato, seção 2)
+local BODY_HEIGHT = 5.5 -- altura do personagem: o corredor do pulo vai até isto acima do topo mais alto
+local FLOOR_SKIN = 0.05 -- o corredor começa logo acima do topo mais baixo (o próprio piso não conta)
 local EPS = 1e-6
 
 type Rect = { minX: number, maxX: number, minZ: number, maxZ: number, minY: number, maxY: number }
@@ -97,10 +99,49 @@ local function exitY(_piece: Piece, r: Rect): number
 end
 
 type Verdict = { ok: boolean, reason: string }
+type Solid = { part: any, rect: Rect }
+
+-- Intervalo "entre" dois intervalos: a sobreposição, se houver; senão o vão entre eles.
+local function between(lo1: number, hi1: number, lo2: number, hi2: number): (number, number)
+	if hi1 > lo2 and hi2 > lo1 then
+		return math.max(lo1, lo2), math.min(hi1, hi2)
+	elseif hi1 <= lo2 then
+		return hi1, lo2
+	end
+	return hi2, lo1
+end
+
+-- Corredor por onde o personagem passa ao pular de `ra` para `rb`: em XZ, o espaço entre as bordas
+-- que se encaram; em Y, do topo mais baixo até a altura do corpo acima do topo mais alto. Parede ou
+-- teto sólido nesse corredor bloqueia o pulo mesmo que o vão em XZ caiba.
+local function corridor(ra: Rect, rb: Rect, y1: number, y2: number): Rect
+	local minX, maxX = between(ra.minX, ra.maxX, rb.minX, rb.maxX)
+	local minZ, maxZ = between(ra.minZ, ra.maxZ, rb.minZ, rb.maxZ)
+	return {
+		minX = minX, maxX = maxX, minZ = minZ, maxZ = maxZ,
+		minY = math.min(y1, y2) + FLOOR_SKIN, maxY = math.max(y1, y2) + BODY_HEIGHT,
+	}
+end
+
+local function blocker(a: Piece, b: Piece, box: Rect, solids: { Solid }): any?
+	for _, solid in solids do
+		if solid.part ~= a.part and solid.part ~= b.part and overlaps(solid.rect, box) then
+			return solid.part
+		end
+	end
+	return nil
+end
+
+-- `b` paira sobre `a` e cobre toda a área de `a`: não há borda por onde subir (bate a cabeça).
+local function coveredBy(ra: Rect, rb: Rect, aTop: number): boolean
+	return rb.minY > aTop + FLOOR_SKIN
+		and ra.minX >= rb.minX - EPS and ra.maxX <= rb.maxX + EPS
+		and ra.minZ >= rb.minZ - EPS and ra.maxZ <= rb.maxZ + EPS
+end
 
 -- Pode-se ir de `a` para `b`? Avalia todas as posições de uma e da outra e vale a melhor.
 -- Sem sucesso, devolve o motivo da combinação mais próxima de passar.
-local function canReach(a: Piece, b: Piece, gravity: number): Verdict
+local function canReach(a: Piece, b: Piece, gravity: number, solids: { Solid }): Verdict
 	local bestOvershoot = math.huge
 	local reason = ""
 	for _, ra in positions(a) do
@@ -108,14 +149,26 @@ local function canReach(a: Piece, b: Piece, gravity: number): Verdict
 			local gap = gapBetween(ra, rb)
 			local dh = entryY(b, rb) - exitY(a, ra)
 			local limit = jump.maxGap(dh, gravity, a.launch)
-			if limit == nil then
+			if not b.climbs and coveredBy(ra, rb, exitY(a, ra)) then
+				if bestOvershoot > 500 then
+					bestOvershoot = 500
+					reason = `{a.label} fica inteiro embaixo de {b.label}: não há borda para subir`
+				end
+			elseif limit == nil then
 				local over = 1000 + dh
 				if over < bestOvershoot then
 					bestOvershoot = over
 					reason = `subida de {fmt(dh)} de {a.label} a {b.label} (máx {fmt(jump.maxRise(gravity, a.launch))})`
 				end
 			elseif gap <= limit + 1e-9 then
-				return { ok = true, reason = "" }
+				local hit = blocker(a, b, corridor(ra, rb, exitY(a, ra), entryY(b, rb)), solids)
+				if hit == nil then
+					return { ok = true, reason = "" }
+				end
+				if bestOvershoot > 100 then
+					bestOvershoot = 100
+					reason = `{hit.Name} bloqueia o caminho de {a.label} a {b.label}`
+				end
 			else
 				local over = gap - limit
 				if over < bestOvershoot then
@@ -197,14 +250,23 @@ local function solidReach(part: any, root: any?): Rect
 		elseif kind == "Pendulum" then
 			local pivot = root:FindFirstChild("Pivot")
 			if pivot and pivot:IsA("BasePart") then
-				-- balança em YZ em torno do Pivot: cabe num quadrado do tamanho do alcance
+				-- O plano do balanço depende da orientação do Pivot (eixo = LookVector, balança em X
+				-- quando o Pivot não é girado). Limite seguro: a esfera com o maior alcance a partir do
+				-- pivô, aplicada nos três eixos.
 				local p = pivot.CFrame.Position
-				local reach = math.max(
-					math.abs(rect.minY - p.Y), math.abs(rect.maxY - p.Y),
-					math.abs(rect.minZ - p.Z), math.abs(rect.maxZ - p.Z)
-				)
-				rect.minY, rect.maxY = p.Y - reach, p.Y + reach
-				rect.minZ, rect.maxZ = p.Z - reach, p.Z + reach
+				local reach = 0
+				for _, x in { rect.minX, rect.maxX } do
+					for _, y in { rect.minY, rect.maxY } do
+						for _, z in { rect.minZ, rect.maxZ } do
+							reach = math.max(reach, math.sqrt((x - p.X) ^ 2 + (y - p.Y) ^ 2 + (z - p.Z) ^ 2))
+						end
+					end
+				end
+				rect = {
+					minX = p.X - reach, maxX = p.X + reach,
+					minY = p.Y - reach, maxY = p.Y + reach,
+					minZ = p.Z - reach, maxZ = p.Z + reach,
+				}
 			end
 		end
 	end
@@ -301,6 +363,26 @@ local function check(map: any): { string }
 		end
 	end
 
+	-- Peças sólidas fixas que podem bloquear um pulo (parede, teto, grade). Ficam de fora as peças de
+	-- obstáculo (o movimento delas é o desafio, não um bloqueio permanente) e o StartGate (some na largada).
+	local staticSolids: { Solid } = {}
+	for _, inst in map:GetDescendants() do
+		if inst:IsA("BasePart") and inst.CanCollide and not hasTag(inst, "StartGate") then
+			local insideObstacle = false
+			local ancestor = inst.Parent
+			while ancestor and ancestor ~= map do
+				if hasTag(ancestor, "Obstacle") then
+					insideObstacle = true
+					break
+				end
+				ancestor = ancestor.Parent
+			end
+			if not insideObstacle then
+				table.insert(staticSolids, { part = inst, rect = aabbOf(inst) })
+			end
+		end
+	end
+
 	-- 2 a 4. Cada passo k se liga ao k+1, sem peça inútil e sem beco.
 	for k = 0, maxStep - 1 do
 		local from, to = byStep[k], byStep[k + 1]
@@ -311,7 +393,7 @@ local function check(map: any): { string }
 			local reached = false
 			local lastReason = ""
 			for _, a in from do
-				local verdict = canReach(a, b, gravity)
+				local verdict = canReach(a, b, gravity, staticSolids)
 				if verdict.ok then
 					reached = true
 					break
@@ -326,7 +408,7 @@ local function check(map: any): { string }
 			local exits = false
 			local lastReason = ""
 			for _, b in to do
-				local verdict = canReach(a, b, gravity)
+				local verdict = canReach(a, b, gravity, staticSolids)
 				if verdict.ok then
 					exits = true
 					break
